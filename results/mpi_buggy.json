@@ -1,0 +1,11 @@
+{
+  "mode": "mpi_buggy",
+  "processes": 6,
+  "total_points": 99999996,
+  "block_size": 500000,
+  "seed": 42,
+  "total_inside": 78539748,
+  "estimated_pi": 3.1415900456636017,
+  "abs_error": 2.607926191444676e-06,
+  "elapsed_sec": 0.500486156
+}
