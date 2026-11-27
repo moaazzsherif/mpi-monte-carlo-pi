@@ -61,6 +61,21 @@ Measured on **100,000,000 points** (`200` blocks × `500,000`, `seed=42`, averag
 
 ![Scaling Chart](results/scaling_chart.png)
 
+### Cloud Execution Results (GitHub Codespaces · Azure `6.8.0-1070-azure` · 2 vCPUs)
+
+Executed remotely via `bash cloud_run.sh` (`100,000,000` points, 3 trials/config):
+
+| Mode | Processes | Mean Time (s) | Min Time (s) | Speedup | Efficiency (%) | Oracle |
+|---|---:|---:|---:|---:|---:|---|
+| Serial | 1 | 2.2886 | 2.1369 | 1.00x | 100.0% | ORACLE |
+| MPI (n=1) | 1 | 2.2996 | 2.0981 | 1.00x | 99.5% | PASS |
+| MPI (n=2) | 2 | 1.9662 | 1.7037 | 1.16x | 58.2% | PASS |
+| MPI (n=3) | 3 | 2.5791 | 2.3744 | 0.89x | 29.6% | PASS |
+| MPI (n=4) | 4 | 2.2933 | 2.0005 | 1.00x | 24.9% | PASS |
+| MPI (n=6) | 6 | 2.2008 | 1.9531 | 1.04x | 17.3% | PASS |
+
+> **Engineering Observation:** On a 2-vCPU cloud VM (`nproc = 2`), speedup peaks at `n=2` (`1.16x`) and plateaus for `n >= 3` (`0.89x–1.04x`) due to OS context-switching and CPU contention—directly contrasting with the multi-core local run (`3.94x` at `n=6`).
+
 ---
 
 ## 4. Incident & Evidence-Driven Debugging
