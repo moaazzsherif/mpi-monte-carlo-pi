@@ -1,3 +1,5 @@
+# Maintainer: Mostafa Akram
+
 """Automated scaling benchmark for Monte Carlo Pi (Serial vs MPI n=1,2,3,4,6)."""
 import argparse
 import csv
