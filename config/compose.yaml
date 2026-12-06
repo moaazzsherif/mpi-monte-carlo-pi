@@ -1,3 +1,4 @@
+# Cluster Config Maintainer: Makram Mohamed
 # SCx61 Project - Monte Carlo Estimation of Pi Using MPI
 # 3-node cluster definition with shared /home/student/work volume.
 name: scx61-mc-pi
