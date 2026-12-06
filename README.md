@@ -120,8 +120,8 @@ docker compose exec -u student -w /home/student/work node0 python3 benchmark.py 
 
 | Member | Responsibility | Key Files |
 |---|---|---|
-| **Member 1** | Monte Carlo Algorithm & Serial Oracle | `work/mc_common.py`, `work/pi_serial.py` |
-| **Member 2** | MPI Parallel Implementation & `MPI.Reduce` | `work/pi_mpi.py` |
-| **Member 3** | Docker 3-Node Cluster & SSH/Hostfile Networking | `config/compose.yaml`, `source_code/`, `work/hostfile` |
-| **Member 4** | Scaling Benchmarks, Speedup/Efficiency & Charts | `work/benchmark.py`, `results/scaling_chart.png` |
-| **Member 5** | Oracle Verification, Incident Debugging & Docs | `work/compare_pi.py`, `INCIDENT.md`, `README.md` |
+| **Moaaz Sherif** | Architecture, Incident Debugging & Cloud Deployment | `INCIDENT.md`, `AI_LOG.md`, `cloud_run.sh`, `CLOUD_SETUP.md`, `evidence/cloud/` |
+| **Abdelrahman** | Monte Carlo Math, Deterministic RNG & Serial Oracle | `work/mc_common.py`, `work/pi_serial.py`, `docs/abdelrahman_serial_oracle.md` |
+| **Moaaz Mohamed** | MPI Parallelization, `MPI.Reduce` & Oracle Verification | `work/pi_mpi.py`, `work/compare_pi.py`, `docs/moaaz_mohamed_mpi.md` |
+| **Makram** | Docker 3-Node Cluster, SSH & Hostfile Networking | `config/compose.yaml`, `source_code/`, `work/hostfile`, `docs/makram_cluster.md` |
+| **Mostafa Akram** | Scaling Benchmarks, Speedup/Efficiency & Charts | `work/benchmark.py`, `results/scaling_results.csv`, `results/scaling_chart.png`, `docs/mostafa_benchmark.md` |
