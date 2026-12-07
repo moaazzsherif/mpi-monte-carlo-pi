@@ -35,6 +35,28 @@ Monte Carlo integration is widely used in scientific computing, physics, and fin
 
 ![System Architecture](docs/architecture.png)
 
+```mermaid
+flowchart TD
+  subgraph Docker Host
+    subgraph clusternet: Bridge Network
+      subgraph node0
+        R0[Rank 0: Master / Worker]
+        R1[Rank 1: Worker]
+      end
+      subgraph node1
+        R2[Rank 2: Worker]
+        R3[Rank 3: Worker]
+      end
+      subgraph node2
+        R4[Rank 4: Worker]
+        R5[Rank 5: Worker]
+      end
+    end
+  end
+
+  R1 & R2 & R3 & R4 & R5 -->|MPI.Reduce SUM int64| R0
+```
+
 - **Cluster Nodes:** Three Debian Bookworm Docker containers (`node0`, `node1`, `node2`) connected over a user-defined bridge network (`clusternet`) with embedded DNS and passwordless Ed25519 SSH.
 - **Process Placement (`src/distributed/hostfile`):** `2 slots` per node (`6` MPI ranks total), sharing the repository directory via bind mount (`.:/home/student/project`).
 - **Serial Baseline (`src/serial/pi_serial.py`):** Runs all `200` deterministic blocks (`500,000` points each) sequentially on `1` process.
