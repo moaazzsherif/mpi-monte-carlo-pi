@@ -10,7 +10,7 @@
 - **Members:**
   - **Moaaz Sherif** (`@moaazzsherif`) — Architecture, Failure Analysis & Cloud Deployment
   - **Abdelrahman Mahmoud** (`@Abdelrahman31-dot`) — Monte Carlo Math, Deterministic RNG & Serial Oracle
-  - **Moaaz Mohamed** — MPI Parallelization (`MPI.Reduce`, `Barrier`, `Wtime`) & Correctness Verification
+  - **Moaaz Mohamed** (`@Moaazmohamed123`) — MPI Parallelization (`MPI.Reduce`, `Barrier`, `Wtime`) & Correctness Verification
   - **Makram Mohamed** — Docker 3-Node Cluster, SSH Networking & `hostfile`
   - **Mostafa Akram** (`@MostafaAkram20`) — Scaling Benchmarks, Speedup/Efficiency & Visualization
 
