@@ -67,7 +67,36 @@ def main() -> None:
         print(f"FAIL: mpi_ok={mpi_ok}, ray_ok={ray_ok}")
         sys.exit(1)
 
-    print("PASS: MPI and Ray outputs are bit-identical to the Serial Oracle.")
+    print("PASS: MPI and Ray Pi outputs are bit-identical to the Serial Oracle.")
+
+    # Option Pricing correctness check (Serial == MPI and Black-Scholes inside 95% CI)
+    os_out = BENCH_DIR / "test_opt_serial.json"
+    om_out = BENCH_DIR / "test_opt_mpi.json"
+    run_cmd([
+        "python3", "src/serial/option_serial.py",
+        "--paths", "20000000", "--block-size", "250000", "--seed", str(args.seed), "--out", str(os_out),
+    ])
+    run_cmd([
+        "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(args.workers),
+        "python3", "src/distributed/option_mpi.py",
+        "--paths", "20000000", "--block-size", "250000", "--seed", str(args.seed), "--out", str(om_out),
+    ])
+    os_data = json.loads(os_out.read_text(encoding="utf-8"))
+    om_data = json.loads(om_out.read_text(encoding="utf-8"))
+    for tmp in (os_out, om_out):
+        if tmp.exists():
+            tmp.unlink()
+
+    opt_match = abs(os_data["mc_price"] - om_data["mc_price"]) < 1e-12
+    print(
+        f"Option (20M)    : BS={om_data['bs_price']:.6f}, MC={om_data['mc_price']:.6f}, "
+        f"95%CI=[{om_data['ci_low']:.6f}, {om_data['ci_high']:.6f}], in_95_CI={om_data['in_95_ci']}"
+    )
+    if not (opt_match and om_data["in_95_ci"]):
+        print("FAIL: Option pricing mismatch or Black-Scholes outside 95% CI.")
+        sys.exit(1)
+
+    print("PASS: Option Serial == MPI and Black-Scholes lies inside 95% CI.")
 
 
 if __name__ == "__main__":

@@ -119,9 +119,27 @@ See the full evidence trail in [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md).
 
 ## 9. Our Extension, Limitations & Next Steps
 
-- **Our extension — MPI vs. Ray on the Same Problem:** We implemented the exact same deterministic block workload in **Ray** (`src/distributed/pi_ray.py`) alongside **Open MPI** (`src/distributed/pi_mpi.py`). At `6` workers, MPI (`0.5011s`, `3.51x`) outperformed Ray (`0.6255s`, `2.81x`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
-- **Limitations:** Scaling efficiency drops from `85.2%` (`n=2`) to `58.5%` (`n=6`) locally—and peaks at `n=2` (`1.16x`) on a 2-vCPU Cloud VM—because CPU-bound processes contend once workers exceed physical CPU cores.
-- **Next Steps:** Extend the cluster across multiple physical Cloud VMs to remove single-host core contention, and benchmark a multi-dimensional integral (`6D` hypersphere) where compute per sample is higher.
+### Our Extension 1 — Applied Finance: Parallel European Call Option Pricing (`MPI` vs. Black–Scholes)
+To solve a real banking cut-off problem (pricing thousands of options daily), we applied the exact same deterministic block sampling + `MPI.Reduce` pattern (`src/serial/option_serial.py`, `src/distributed/option_mpi.py`) to price **European Call Options** ($S_0=100, K=105, r=5\%, \sigma=20\%, T=1$) under Geometric Brownian Motion:
+- **Accuracy vs. Analytical Black–Scholes (@ 20M paths):**
+  - Exact Black–Scholes price: **`8.021352`**
+  - Distributed MPI Monte Carlo price: **`8.024409`** (`95% CI = [8.018625, 8.030193]`, **`in_95_CI = True`**)
+- **Portfolio Throughput (`50 options × 1,000,000 paths`, median of 3 trials):**
+
+| MPI Ranks | Median Time (s) | Options / sec | Speedup | Efficiency (%) |
+|---:|---:|---:|---:|---:|
+| 1 | 1.3575 | 36.83 | 1.00x | 100.0% |
+| 2 | 0.8302 | 60.22 | 1.64x | 81.8% |
+| 4 | 0.5046 | 99.09 | 2.69x | 67.3% |
+| 6 | 0.5033 | 99.34 | 2.70x | 45.0% |
+
+![Option Throughput](docs/option_throughput.png)
+
+### Our Extension 2 — MPI vs. Ray on $\pi$ Estimation
+We also implemented the exact same 100M-point $\pi$ workload in **Ray** (`src/distributed/pi_ray.py`). At `6` workers, MPI (`0.5011s`, `3.51x`) outperformed Ray (`0.6255s`, `2.81x`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
+
+- **Limitations:** Scaling efficiency drops from `85.2%` (`n=2`) to `58.5%` (`n=6`) on $\pi$—and plateaus at `~99.34 options/sec` from `n=4` to `n=6` on options—because CPU-bound processes contend once workers exceed physical CPU cores, and 50 per-option `Reduce` barriers add synchronization overhead.
+- **Next Steps:** Batch multiple options per `Reduce` call (vectorized 2D reduction) and deploy across separate physical Cloud VMs to scale beyond 4–6 cores.
 
 ---
 
