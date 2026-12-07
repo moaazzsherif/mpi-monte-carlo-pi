@@ -18,7 +18,7 @@
 
 ## 2. Demo
 
-- **Demo Video (3–5 min):** *(Link to be added before `v1.0` freeze)*
+- **Demo Video (3–5 min):** [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1ZRXKLgXlLvEV3RNmDbsVrAXJmclJ8IYf/view)
 - **LinkedIn Post:** *(Link to be added by Sat 26/12/2026)*
 
 ![Cloud Benchmark Execution](docs/screenshots/03_codespaces_benchmark_results.png)
