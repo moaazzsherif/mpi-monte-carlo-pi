@@ -1,32 +1,30 @@
-# Cluster Config Maintainer: Makram Mohamed
-# SCx61 Project - Monte Carlo Estimation of Pi Using MPI
-# 3-node cluster definition with shared /home/student/work volume.
+# SCx61 Capstone - 3-node Open MPI + Ray cluster definition.
 name: scx61-mc-pi
 
 services:
   node0:
     build:
-      context: ../source_code
+      context: .
     hostname: node0
     networks:
       - clusternet
+    shm_size: "512m"
     healthcheck:
       test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
       interval: 20s
       timeout: 2s
       retries: 3
       start_period: 5s
-    depends_on: []
     volumes:
-      - ../work:/home/student/work
-      - ../results:/home/student/results
+      - .:/home/student/project
 
   node1:
     build:
-      context: ../source_code
+      context: .
     hostname: node1
     networks:
       - clusternet
+    shm_size: "512m"
     healthcheck:
       test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
       interval: 20s
@@ -37,15 +35,15 @@ services:
       node0:
         condition: service_healthy
     volumes:
-      - ../work:/home/student/work
-      - ../results:/home/student/results
+      - .:/home/student/project
 
   node2:
     build:
-      context: ../source_code
+      context: .
     hostname: node2
     networks:
       - clusternet
+    shm_size: "512m"
     healthcheck:
       test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
       interval: 20s
@@ -56,8 +54,7 @@ services:
       node0:
         condition: service_healthy
     volumes:
-      - ../work:/home/student/work
-      - ../results:/home/student/results
+      - .:/home/student/project
 
 networks:
   clusternet:

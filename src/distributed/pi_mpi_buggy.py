@@ -1,12 +1,11 @@
-"""Buggy naive MPI Monte Carlo Pi (for Incident Reproduction).
-
-Demonstrates two classic distributed Monte Carlo bugs:
-1) Identical RNG seed across all ranks -> 6x duplicate work, no variance reduction.
-2) Integer floor division (points // size) -> silently drops remainder points.
-"""
+"""Buggy naive MPI Monte Carlo Pi (reproduces the documented failure in docs/FAILURE_LOG.md)."""
 import argparse
+import sys
+from pathlib import Path
 import numpy as np
 from mpi4py import MPI
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "serial"))
 import mc_common as mc
 
 

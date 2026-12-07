@@ -1,7 +1,12 @@
+# Maintainer: Moaaz Mohamed
 """Parallel Monte Carlo Estimation of Pi using mpi4py + deterministic blocks."""
 import argparse
+import sys
+from pathlib import Path
 import numpy as np
 from mpi4py import MPI
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "serial"))
 import mc_common as mc
 
 

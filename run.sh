@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Unified entrypoint: bash run.sh [up|smoke|run|test|bench|down]
+set -euo pipefail
+
+CMD="${1:-run}"
+
+case "$CMD" in
+  up)
+    docker compose up -d --build --wait
+    docker compose ps
+    ;;
+  smoke)
+    docker compose exec -T -u student -w /home/student/project node0 bash -lc \
+      "mpirun --hostfile src/distributed/hostfile -n 6 hostname"
+    ;;
+  run)
+    docker compose exec -T -u student -w /home/student/project node0 bash -lc "
+      python3 src/serial/pi_serial.py --points 100000000 &&
+      mpirun --hostfile src/distributed/hostfile -n 6 python3 src/distributed/pi_mpi.py --points 100000000 &&
+      python3 src/distributed/pi_ray.py --points 100000000 --workers 6
+    "
+    ;;
+  test)
+    docker compose exec -T -u student -w /home/student/project node0 \
+      python3 tests/test_correctness.py
+    ;;
+  bench)
+    docker compose exec -T -u student -w /home/student/project node0 \
+      bash benchmarks/run_benchmarks.sh
+    ;;
+  down)
+    docker compose down
+    ;;
+  *)
+    echo "Usage: bash run.sh {up|smoke|run|test|bench|down}"
+    exit 1
+    ;;
+esac

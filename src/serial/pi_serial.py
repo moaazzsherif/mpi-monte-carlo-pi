@@ -1,6 +1,11 @@
-"""Serial Oracle for Monte Carlo Estimation of Pi (1 process, no MPI)."""
+# Maintainer: Abdelrahman
+"""Serial Oracle for Monte Carlo Estimation of Pi (1 process, no distribution)."""
 import argparse
+import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mc_common as mc
 
 

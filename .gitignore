@@ -3,11 +3,12 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Logs & temporary outputs
+# Temporary logs & intermediate JSON runs
 *.log
 *.tmp
+benchmarks/*.json
 
-# Never commit Docker image archives, keys, or env files
+# Never commit Docker image archives, keys, env files, or large datasets
 *.tar
 *.tar.gz
 .env

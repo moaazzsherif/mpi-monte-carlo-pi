@@ -1,5 +1,4 @@
-# SCx61 Project - node image (Open MPI 4.1.4 + Python 3 + mpi4py + NumPy + Matplotlib).
-# One image, used for node0 / node1 / node2.
+# SCx61 Capstone - node image (Open MPI 4.1.4 + Python 3.11 + mpi4py + NumPy + Matplotlib + Ray).
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -43,14 +42,15 @@ RUN ssh-keygen -A
 
 EXPOSE 22
 
-# --- MPI + Python stack -------------------------------------------------
+# --- MPI + Python + Ray stack -------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        openmpi-bin python3-numpy python3-mpi4py python3-matplotlib \
-    && rm -rf /var/lib/apt/lists/*
+        openmpi-bin python3-numpy python3-mpi4py python3-matplotlib python3-pip \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --break-system-packages ray==2.40.0
 
-# Shared work & results folders (compose bind-mounts ../work and ../results).
-RUN mkdir -p /home/student/work /home/student/results \
-    && chown student:student /home/student/work /home/student/results
+# Shared project folder (compose bind-mounts . over it).
+RUN mkdir -p /home/student/project \
+    && chown student:student /home/student/project
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \

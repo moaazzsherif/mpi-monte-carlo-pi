@@ -1,127 +1,120 @@
-# Monte Carlo Estimation of $\pi$ Using MPI
+# Monte Carlo Estimation of $\pi$ on a 3-Node MPI & Ray Cluster
 
-> A reproducible 3-node containerized Open MPI cluster estimating $\pi$ via deterministic block-based Monte Carlo sampling in Python (`mpi4py` + `NumPy`), verified bit-for-bit against a Serial Oracle and benchmarked across $n \in \{1, 2, 3, 4, 6\}$ processes.
-
-**Course:** SCx61 Distributed Computing · **Faculty of Computers and Artificial Intelligence, Benha University**
+**3.51× faster at $10^8$ samples on 6 MPI workers (and 2.81× on Ray), verified bit-identical against a single-process Serial Oracle.**
 
 ---
 
-## 1. Overview & Mathematical Model
+## 1. Team
 
-We estimate $\pi$ by sampling $(x, y) \in [0, 1)^2$ inside a unit square containing a quarter-circle of radius $1$:
-
-$$\pi \approx 4 \times \frac{\text{Inside Points}}{\text{Total Points}}, \quad \text{where } x^2 + y^2 \le 1$$
-
-To guarantee **100% bit-identical reproducibility** against the single-process Serial Oracle (`pi_serial.py`) regardless of process count $n$:
-- `total_points` is partitioned into fixed-size blocks (`BLOCK_SIZE = 500,000`, with any remainder in the final block).
-- Each block `b` is seeded deterministically with `np.random.SeedSequence([seed, b])`.
-- MPI ranks process strided blocks `blocks[rank::size]`, synchronize with `comm.Barrier()`, measure wall-clock time via `MPI.Wtime()`, and aggregate `local_inside` (`np.int64`) using `comm.Reduce(..., op=MPI.SUM, root=0)`.
-
----
-
-## 2. Cluster Architecture
-
-```mermaid
-flowchart TD
-  subgraph Docker Host
-    subgraph clusternet: Bridge Network
-      subgraph node0
-        R0[Rank 0: Master / Worker]
-        R1[Rank 1: Worker]
-      end
-      subgraph node1
-        R2[Rank 2: Worker]
-        R3[Rank 3: Worker]
-      end
-      subgraph node2
-        R4[Rank 4: Worker]
-        R5[Rank 5: Worker]
-      end
-    end
-  end
-
-  R1 & R2 & R3 & R4 & R5 -->|MPI.Reduce SUM int64| R0
-```
+- **Course:** SCx61 Distributed Computing — Faculty of Computers and Artificial Intelligence (BFCAI), Benha University, Fall 2026
+- **Members:**
+  - **Moaaz Sherif** (`@moaazzsherif`) — Architecture, Failure Analysis & Cloud Deployment
+  - **Abdelrahman Mahmoud** (`@Abdelrahman31-dot`) — Monte Carlo Math, Deterministic RNG & Serial Oracle
+  - **Moaaz Mohamed** — MPI Parallelization (`MPI.Reduce`, `Barrier`, `Wtime`) & Correctness Verification
+  - **Makram Mohamed** — Docker 3-Node Cluster, SSH Networking & `hostfile`
+  - **Mostafa Akram** (`@MostafaAkram20`) — Scaling Benchmarks, Speedup/Efficiency & Visualization
 
 ---
 
-## 3. Scaling Benchmark & Oracle Verification
+## 2. Demo
 
-Measured on **100,000,000 points** (`200` blocks × `500,000`, `seed=42`, averaged over 3 trials per configuration):
-- **Oracle Result:** `total_inside = 78,540,442`, `estimated_pi = 3.141617680000` (`|err| = 2.503e-05`)
+- **Demo Video (3–5 min):** *(Link to be added before `v1.0` freeze)*
+- **LinkedIn Post:** *(Link to be added by Sat 26/12/2026)*
 
-| Mode | Processes | Mean Time (s) | Min Time (s) | Speedup | Efficiency (%) | Oracle |
-|---|---:|---:|---:|---:|---:|---|
-| Serial | 1 | 2.0280 | 1.9563 | 1.00x | 100.0% | ORACLE |
-| MPI (n=1) | 1 | 1.7965 | 1.7546 | 1.13x | 112.9% | PASS |
-| MPI (n=2) | 2 | 0.9836 | 0.9298 | 2.06x | 103.1% | PASS |
-| MPI (n=3) | 3 | 0.7794 | 0.7703 | 2.60x | 86.7% | PASS |
-| MPI (n=4) | 4 | 0.6435 | 0.6022 | 3.15x | 78.8% | PASS |
-| MPI (n=6) | 6 | 0.5153 | 0.4612 | 3.94x | 65.6% | PASS |
-
-![Scaling Chart](results/scaling_chart.png)
-
-### Cloud Execution Results (GitHub Codespaces · Azure `6.8.0-1070-azure` · 2 vCPUs)
-
-Executed remotely via `bash cloud_run.sh` (`100,000,000` points, 3 trials/config):
-
-| Mode | Processes | Mean Time (s) | Min Time (s) | Speedup | Efficiency (%) | Oracle |
-|---|---:|---:|---:|---:|---:|---|
-| Serial | 1 | 2.2886 | 2.1369 | 1.00x | 100.0% | ORACLE |
-| MPI (n=1) | 1 | 2.2996 | 2.0981 | 1.00x | 99.5% | PASS |
-| MPI (n=2) | 2 | 1.9662 | 1.7037 | 1.16x | 58.2% | PASS |
-| MPI (n=3) | 3 | 2.5791 | 2.3744 | 0.89x | 29.6% | PASS |
-| MPI (n=4) | 4 | 2.2933 | 2.0005 | 1.00x | 24.9% | PASS |
-| MPI (n=6) | 6 | 2.2008 | 1.9531 | 1.04x | 17.3% | PASS |
-
-> **Engineering Observation:** On a 2-vCPU cloud VM (`nproc = 2`), speedup peaks at `n=2` (`1.16x`) and plateaus for `n >= 3` (`0.89x–1.04x`) due to OS context-switching and CPU contention—directly contrasting with the multi-core local run (`3.94x` at `n=6`).
+![Cloud Benchmark Execution](docs/screenshots/03_codespaces_benchmark_results.png)
 
 ---
 
-## 4. Incident & Evidence-Driven Debugging
+## 3. The Problem
 
-During development, a naive MPI implementation (`work/pi_mpi_buggy.py`) passed exit-code checks on a healthy cluster yet failed Oracle verification (`inside_diff=694`). Per-rank `--tag-output` inspection proved all 6 ranks were generating identical RNG streams (`13,089,958` each) and dropping `100,000,000 % 6 = 4` remainder points.
-
-See the full evidence trail, root cause analysis, and verified fix in [INCIDENT.md](INCIDENT.md).
+Monte Carlo integration is widely used in scientific computing, physics, and financial modeling to estimate quantities that are expensive or impossible to compute analytically. Achieving low statistical error requires tens or hundreds of millions of independent random trials ($N \ge 10^8$), which bottlenecks on a single CPU core when executed sequentially. Because each sample is independent, splitting the trial space across distributed workers should reduce wall-clock runtime—provided we avoid duplicate random streams and minimize synchronization overhead.
 
 ---
 
-## 5. How to Run
+## 4. Architecture
 
-### 1) Start the 3-Node Cluster
+![System Architecture](docs/architecture.png)
+
+- **Cluster Nodes:** Three Debian Bookworm Docker containers (`node0`, `node1`, `node2`) connected over a user-defined bridge network (`clusternet`) with embedded DNS and passwordless Ed25519 SSH.
+- **Process Placement (`src/distributed/hostfile`):** `2 slots` per node (`6` MPI ranks total), sharing the repository directory via bind mount (`.:/home/student/project`).
+- **Serial Baseline (`src/serial/pi_serial.py`):** Runs all `200` deterministic blocks (`500,000` points each) sequentially on `1` process.
+- **MPI Distributed (`src/distributed/pi_mpi.py`):** Distributes blocks round-robin (`blocks[rank::size]`), synchronizes via `comm.Barrier()`, and aggregates `local_inside` (`np.int64`) to `Rank 0` using `comm.Reduce(..., op=MPI.SUM, root=0)`.
+- **Ray Extension (`src/distributed/pi_ray.py`):** Dispatches the same deterministic block batches to `@ray.remote` worker tasks and gathers counts via `ray.get()`.
+
+---
+
+## 5. Quick Start
+
 ```bash
-cd config
+git clone https://github.com/moaazzsherif/mpi-monte-carlo-pi.git && cd mpi-monte-carlo-pi
 docker compose up -d --build --wait
-docker compose ps
-```
-
-### 2) Verify Cluster & Shared Storage
-```bash
-docker compose exec -u student -w /home/student/work node0 bash -lc "mpirun --hostfile hostfile -n 6 hostname"
-```
-
-### 3) Run Serial Oracle & Parallel MPI
-```bash
-docker compose exec -u student -w /home/student/work node0 bash -lc "
-  python3 pi_serial.py --points 100000000 &&
-  mpirun --hostfile hostfile -n 6 python3 pi_mpi.py --points 100000000 &&
-  python3 compare_pi.py
-"
-```
-
-### 4) Run Full Scaling Benchmark
-```bash
-docker compose exec -u student -w /home/student/work node0 python3 benchmark.py --points 100000000 --trials 3
+bash run.sh test
+bash run.sh run
+bash run.sh bench
+docker compose down
 ```
 
 ---
 
-## 6. Team Division (5 Members)
+## 6. Results
 
-| Member | Responsibility | Key Files |
-|---|---|---|
-| **Moaaz Sherif** | Architecture, Incident Debugging & Cloud Deployment | `INCIDENT.md`, `AI_LOG.md`, `cloud_run.sh`, `CLOUD_SETUP.md`, `evidence/cloud/` |
-| **Abdelrahman** | Monte Carlo Math, Deterministic RNG & Serial Oracle | `work/mc_common.py`, `work/pi_serial.py`, `docs/abdelrahman_serial_oracle.md` |
-| **Moaaz Mohamed** | MPI Parallelization, `MPI.Reduce` & Oracle Verification | `work/pi_mpi.py`, `work/compare_pi.py`, `docs/moaaz_mohamed_mpi.md` |
-| **Makram** | Docker 3-Node Cluster, SSH & Hostfile Networking | `config/compose.yaml`, `source_code/`, `work/hostfile`, `docs/makram_cluster.md` |
-| **Mostafa Akram** | Scaling Benchmarks, Speedup/Efficiency & Charts | `work/benchmark.py`, `results/scaling_results.csv`, `results/scaling_chart.png`, `docs/mostafa_benchmark.md` |
+Measured on **100,000,000 points** (`200` blocks × `500,000`, `seed=42`, **median** of 3 trials per configuration; Oracle `inside = 78,540,442`, $\pi = 3.141617680000$, $|\text{err}| = 2.503 \times 10^{-5}$):
+
+| Framework | Workers | Median Time (s) | Min Time (s) | Speedup | Efficiency (%) | Oracle |
+|---|---:|---:|---:|---:|---:|---|
+| Serial | 1 | 1.7598 | 1.6945 | 1.00x | 100.0% | ORACLE |
+| MPI | 1 | 1.7042 | 1.6318 | 1.03x | 103.3% | PASS |
+| MPI | 2 | 1.0329 | 1.0295 | 1.70x | 85.2% | PASS |
+| MPI | 4 | 0.6420 | 0.5976 | 2.74x | 68.5% | PASS |
+| MPI | 6 | 0.5011 | 0.4711 | 3.51x | 58.5% | PASS |
+| Ray | 1 | 1.8866 | 1.8850 | 0.93x | 93.3% | PASS |
+| Ray | 2 | 1.1722 | 1.0849 | 1.50x | 75.1% | PASS |
+| Ray | 4 | 0.7582 | 0.7445 | 2.32x | 58.0% | PASS |
+| Ray | 6 | 0.6255 | 0.6011 | 2.81x | 46.9% | PASS |
+
+![Speedup Chart](docs/speedup.png)
+
+### Cloud Execution (GitHub Codespaces · Azure `6.8.0-1070-azure` · 2 vCPUs)
+Executed remotely via `bash cloud_run.sh` (`100,000,000` points, 3 trials/config): `Serial = 2.2886s`, `MPI n=2 = 1.9662s (1.16x speedup)`, plateauing at `n=3..6` (`0.89x–1.04x`) due to the 2-vCPU hardware ceiling. All runs passed the Oracle check.
+
+---
+
+## 7. Correctness
+
+To prove mathematical equivalence between Serial, MPI, and Ray regardless of worker count:
+- Every block `b` is seeded deterministically via `np.random.SeedSequence([seed, b])` in `src/serial/mc_common.py`.
+- `tests/test_correctness.py` executes `pi_serial.py`, `pi_mpi.py` (`n=4`), and `pi_ray.py` (`workers=4`) on the same input and seed, asserting exact equality on `total_inside` and `estimated_pi` and printing `PASS` (`inside_diff=0`, `|pi_diff|=0.000e+00`).
+
+---
+
+## 8. What Broke and How We Fixed It
+
+Our initial naive MPI implementation (`src/distributed/pi_mpi_buggy.py`) exited with code `0` on healthy containers yet failed Oracle verification (`inside_diff=694`). Per-rank `--tag-output` logs proved all 6 ranks used the same `seed=42` (`13,089,958` identical hits each) and floor division `points // size` dropped 4 remainder points. Switching to block-level `SeedSequence([seed, block_id])` and `blocks[rank::size]` resolved both issues (`PASS`).
+
+See the full evidence trail in [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md).
+
+---
+
+## 9. Our Extension, Limitations & Next Steps
+
+- **Our extension — MPI vs. Ray on the Same Problem:** We implemented the exact same deterministic block workload in **Ray** (`src/distributed/pi_ray.py`) alongside **Open MPI** (`src/distributed/pi_mpi.py`). At `6` workers, MPI (`0.5011s`, `3.51x`) outperformed Ray (`0.6255s`, `2.81x`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
+- **Limitations:** Scaling efficiency drops from `85.2%` (`n=2`) to `58.5%` (`n=6`) locally—and peaks at `n=2` (`1.16x`) on a 2-vCPU Cloud VM—because CPU-bound processes contend once workers exceed physical CPU cores.
+- **Next Steps:** Extend the cluster across multiple physical Cloud VMs to remove single-host core contention, and benchmark a multi-dimensional integral (`6D` hypersphere) where compute per sample is higher.
+
+---
+
+## 10. Tech Stack & Versions
+
+- **Python:** `3.11.2`
+- **Containerization:** Docker & Docker Compose (`debian:bookworm-slim`)
+- **MPI Stack:** Open MPI `4.1.4`, `mpi4py==3.1.4`
+- **Ray Extension:** `ray==2.40.0`
+- **Numerical & Plotting:** `numpy==1.24.2`, `matplotlib==3.6.3`
+
+---
+
+## 11. Acknowledgements
+
+- **Course:** SCx61 Distributed Computing, Faculty of Computers and Artificial Intelligence, Benha University
+- **Instructor / TA:** Eng. Norhan Saber (cluster scaffolding & course engineering loop)
+- **Data:** Synthetic uniform random points generated deterministically via NumPy `SeedSequence` (see [data/README.md](data/README.md)).

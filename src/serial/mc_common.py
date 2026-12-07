@@ -9,6 +9,11 @@ DEFAULT_BLOCK_SIZE = 500_000
 DEFAULT_SEED = 42
 
 
+def project_root() -> Path:
+    """Return the repository root directory."""
+    return Path(__file__).resolve().parent.parent.parent
+
+
 def build_blocks(total_points: int, block_size: int) -> list[tuple[int, int]]:
     """Split total_points into deterministic (block_id, count) chunks."""
     if total_points <= 0:
@@ -35,16 +40,19 @@ def count_inside_block(seed: int, block_id: int, count: int) -> int:
     return int(np.count_nonzero((x * x + y * y) <= 1.0))
 
 
-def results_dir() -> Path:
-    """Return the results directory path (works inside container and on host)."""
-    p = Path(__file__).resolve().parent.parent / "results"
+def benchmarks_dir() -> Path:
+    """Return the benchmarks output directory."""
+    p = project_root() / "benchmarks"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def save_result(filename: str, payload: dict) -> Path:
-    """Write a JSON result payload to results/<filename>."""
-    out_path = results_dir() / filename
+    """Write a JSON result payload to benchmarks/<filename>."""
+    out_path = Path(filename)
+    if not out_path.is_absolute():
+        out_path = benchmarks_dir() / filename
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return out_path
 
