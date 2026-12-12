@@ -11,12 +11,12 @@ case "$CMD" in
     ;;
   smoke)
     docker compose exec -T -u student -w /home/student/project node0 bash -lc \
-      "mpirun --hostfile src/distributed/hostfile -n 6 hostname"
+      "mpirun --hostfile src/distributed/hostfile -n 6 --map-by node hostname && mpirun --hostfile src/distributed/hostfile -n 12 hostname"
     ;;
   run)
     docker compose exec -T -u student -w /home/student/project node0 bash -lc "
       python3 src/serial/pi_serial.py --points 100000000 &&
-      mpirun --hostfile src/distributed/hostfile -n 6 python3 src/distributed/pi_mpi.py --points 100000000 &&
+      mpirun --hostfile src/distributed/hostfile -n 6 --map-by node python3 src/distributed/pi_mpi.py --points 100000000 &&
       python3 src/distributed/pi_ray.py --points 100000000 --workers 6
     "
     ;;

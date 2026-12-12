@@ -1,5 +1,5 @@
 # Maintainer: Mostafa Akram
-"""Scaling benchmark: Serial vs MPI vs Ray (1, 2, 4, 6 workers x 3 runs, median)."""
+"""Scaling benchmark: Serial vs MPI vs Ray (1, 2, 4, 6, 8, 12 workers x 3 runs, median)."""
 import argparse
 import csv
 import json
@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument("--block-size", type=int, default=500_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 6])
+    parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 6, 8, 12])
     args = parser.parse_args()
 
     BENCH_DIR.mkdir(parents=True, exist_ok=True)
@@ -71,7 +71,7 @@ def main() -> None:
         for _ in range(args.trials):
             run_cmd([
                 "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(n),
-                "python3", "src/distributed/pi_mpi.py",
+                "--map-by", "node", "python3", "src/distributed/pi_mpi.py",
                 "--points", str(args.points), "--block-size", str(args.block_size),
                 "--seed", str(args.seed), "--out", str(tmp_json),
             ])
@@ -136,7 +136,7 @@ def main() -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.6))
 
-    ax1.plot(w_list, [r["median_time_s"] for r in mpi_rows], marker="o", linewidth=2, color="#0f766e", label="MPI (3-node)")
+    ax1.plot(w_list, [r["median_time_s"] for r in mpi_rows], marker="o", linewidth=2, color="#0f766e", label="MPI (6-node)")
     ax1.plot(w_list, [r["median_time_s"] for r in ray_rows], marker="^", linewidth=2, color="#7c3aed", label="Ray (@ray.remote)")
     ax1.axhline(t_serial_med, color="#dc2626", linestyle="--", linewidth=1.5, label=f"Serial ({t_serial_med:.2f}s)")
     ax1.set_title(f"Median Execution Time ({args.points:,} pts)")

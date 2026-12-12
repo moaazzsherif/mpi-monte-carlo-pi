@@ -1,4 +1,4 @@
-"""Benchmark European Call Option pricing throughput (options/sec) from 1 to 6 MPI ranks."""
+"""Benchmark European Call Option pricing throughput (options/sec) from 1 to 12 MPI ranks across 6 nodes."""
 import argparse
 import csv
 import json
@@ -25,12 +25,12 @@ def run_cmd(cmd: list[str]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Option Pricing Throughput Benchmark (1 to 6 MPI ranks)")
+    parser = argparse.ArgumentParser(description="Option Pricing Throughput Benchmark (1 to 12 MPI ranks)")
     parser.add_argument("--options", type=int, default=50)
     parser.add_argument("--paths", type=int, default=1_000_000)
     parser.add_argument("--block-size", type=int, default=250_000)
     parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 6])
+    parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4, 6, 8, 12])
     args = parser.parse_args()
 
     tmp_json = BENCH_DIR / "_opt_bench_tmp.json"
@@ -38,7 +38,7 @@ def main() -> None:
 
     # Single-option 20M-path accuracy check vs Black-Scholes
     run_cmd([
-        "mpirun", "--hostfile", "src/distributed/hostfile", "-n", "6",
+        "mpirun", "--hostfile", "src/distributed/hostfile", "-n", "6", "--map-by", "node",
         "python3", "src/distributed/option_mpi.py",
         "--paths", "20000000", "--block-size", "250000", "--options", "1",
         "--out", str(tmp_json),
@@ -57,7 +57,7 @@ def main() -> None:
         for _ in range(args.trials):
             run_cmd([
                 "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(n),
-                "python3", "src/distributed/option_mpi.py",
+                "--map-by", "node", "python3", "src/distributed/option_mpi.py",
                 "--options", str(args.options),
                 "--paths", str(args.paths),
                 "--block-size", str(args.block_size),

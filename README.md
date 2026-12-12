@@ -1,6 +1,6 @@
-# Monte Carlo Estimation of $\pi$ on a 3-Node MPI & Ray Cluster
+# Monte Carlo Estimation of $\pi$ on a 6-Node MPI & Ray Cluster
 
-**3.51× faster at $10^8$ samples on 6 MPI workers (and 2.81× on Ray), verified bit-identical against a single-process Serial Oracle.**
+**3.96× faster at $10^8$ samples on 8 MPI workers (3.69× across all 6 nodes, and 3.19× on Ray), verified bit-identical against a single-process Serial Oracle.**
 
 ---
 
@@ -11,7 +11,7 @@
   - **Moaaz Sherif** (`@moaazzsherif`) — Architecture, Failure Analysis & Cloud Deployment
   - **Abdelrahman Mahmoud** (`@Abdelrahman31-dot`) — Monte Carlo Math, Deterministic RNG & Serial Oracle
   - **Moaaz Mohamed** (`@Moaazmohamed123`) — MPI Parallelization (`MPI.Reduce`, `Barrier`, `Wtime`) & Correctness Verification
-  - **Makram Mohamed** — Docker 3-Node Cluster, SSH Networking & `hostfile`
+  - **Makram Mohamed** — Docker 6-Node Cluster, SSH Networking & `hostfile`
   - **Mostafa Akram** (`@MostafaAkram20`) — Scaling Benchmarks, Speedup/Efficiency & Visualization
 
 ---
@@ -51,14 +51,26 @@ flowchart TD
         R4[Rank 4: Worker]
         R5[Rank 5: Worker]
       end
+      subgraph node3
+        R6[Rank 6: Worker]
+        R7[Rank 7: Worker]
+      end
+      subgraph node4
+        R8[Rank 8: Worker]
+        R9[Rank 9: Worker]
+      end
+      subgraph node5
+        R10[Rank 10: Worker]
+        R11[Rank 11: Worker]
+      end
     end
   end
 
-  R1 & R2 & R3 & R4 & R5 -->|MPI.Reduce SUM int64| R0
+  R1 & R2 & R3 & R4 & R5 & R6 & R7 & R8 & R9 & R10 & R11 -->|MPI.Reduce SUM int64| R0
 ```
 
-- **Cluster Nodes:** Three Debian Bookworm Docker containers (`node0`, `node1`, `node2`) connected over a user-defined bridge network (`clusternet`) with embedded DNS and passwordless Ed25519 SSH.
-- **Process Placement (`src/distributed/hostfile`):** `2 slots` per node (`6` MPI ranks total), sharing the repository directory via bind mount (`.:/home/student/project`).
+- **Cluster Nodes:** Six Debian Bookworm Docker containers (`node0` through `node5`) connected over a user-defined bridge network (`clusternet`) with embedded DNS and passwordless Ed25519 SSH (`Host node*`).
+- **Process Placement (`src/distributed/hostfile`):** `2 slots` per node (`12` MPI slots total across `6` nodes), using `--map-by node` to spread ranks evenly across all containers sharing the repository via bind mount (`.:/home/student/project`).
 - **Serial Baseline (`src/serial/pi_serial.py`):** Runs all `200` deterministic blocks (`500,000` points each) sequentially on `1` process.
 - **MPI Distributed (`src/distributed/pi_mpi.py`):** Distributes blocks round-robin (`blocks[rank::size]`), synchronizes via `comm.Barrier()`, and aggregates `local_inside` (`np.int64`) to `Rank 0` using `comm.Reduce(..., op=MPI.SUM, root=0)`.
 - **Ray Extension (`src/distributed/pi_ray.py`):** Dispatches the same deterministic block batches to `@ray.remote` worker tasks and gathers counts via `ray.get()`.
@@ -84,15 +96,19 @@ Measured on **100,000,000 points** (`200` blocks × `500,000`, `seed=42`, **medi
 
 | Framework | Workers | Median Time (s) | Min Time (s) | Speedup | Efficiency (%) | Oracle |
 |---|---:|---:|---:|---:|---:|---|
-| Serial | 1 | 1.7598 | 1.6945 | 1.00x | 100.0% | ORACLE |
-| MPI | 1 | 1.7042 | 1.6318 | 1.03x | 103.3% | PASS |
-| MPI | 2 | 1.0329 | 1.0295 | 1.70x | 85.2% | PASS |
-| MPI | 4 | 0.6420 | 0.5976 | 2.74x | 68.5% | PASS |
-| MPI | 6 | 0.5011 | 0.4711 | 3.51x | 58.5% | PASS |
-| Ray | 1 | 1.8866 | 1.8850 | 0.93x | 93.3% | PASS |
-| Ray | 2 | 1.1722 | 1.0849 | 1.50x | 75.1% | PASS |
-| Ray | 4 | 0.7582 | 0.7445 | 2.32x | 58.0% | PASS |
-| Ray | 6 | 0.6255 | 0.6011 | 2.81x | 46.9% | PASS |
+| Serial | 1 | 1.7716 | 1.7245 | 1.00x | 100.0% | ORACLE |
+| MPI | 1 | 1.7487 | 1.6979 | 1.01x | 101.3% | PASS |
+| MPI | 2 | 0.9404 | 0.9241 | 1.88x | 94.2% | PASS |
+| MPI | 4 | 0.6023 | 0.5769 | 2.94x | 73.5% | PASS |
+| MPI | 6 | 0.4804 | 0.4702 | 3.69x | 61.5% | PASS |
+| MPI | 8 | 0.4472 | 0.4333 | 3.96x | 49.5% | PASS |
+| MPI | 12 | 0.4564 | 0.4335 | 3.88x | 32.3% | PASS |
+| Ray | 1 | 1.9371 | 1.7979 | 0.91x | 91.5% | PASS |
+| Ray | 2 | 1.1654 | 1.1368 | 1.52x | 76.0% | PASS |
+| Ray | 4 | 0.7375 | 0.7074 | 2.40x | 60.1% | PASS |
+| Ray | 6 | 0.5669 | 0.5597 | 3.12x | 52.1% | PASS |
+| Ray | 8 | 0.5553 | 0.5519 | 3.19x | 39.9% | PASS |
+| Ray | 12 | 0.6259 | 0.6168 | 2.83x | 23.6% | PASS |
 
 ![Speedup Chart](docs/speedup.png)
 
@@ -105,7 +121,7 @@ Executed remotely via `bash cloud_run.sh` (`100,000,000` points, 3 trials/config
 
 To prove mathematical equivalence between Serial, MPI, and Ray regardless of worker count:
 - Every block `b` is seeded deterministically via `np.random.SeedSequence([seed, b])` in `src/serial/mc_common.py`.
-- `tests/test_correctness.py` executes `pi_serial.py`, `pi_mpi.py` (`n=4`), and `pi_ray.py` (`workers=4`) on the same input and seed, asserting exact equality on `total_inside` and `estimated_pi` and printing `PASS` (`inside_diff=0`, `|pi_diff|=0.000e+00`).
+- `tests/test_correctness.py` executes `pi_serial.py`, `pi_mpi.py` (`n=6` across all 6 nodes), and `pi_ray.py` (`workers=6`) on the same input and seed, asserting exact equality on `total_inside` and `estimated_pi` and printing `PASS` (`inside_diff=0`, `|pi_diff|=0.000e+00`).
 
 ---
 
@@ -128,17 +144,19 @@ To solve a real banking cut-off problem (pricing thousands of options daily), we
 
 | MPI Ranks | Median Time (s) | Options / sec | Speedup | Efficiency (%) |
 |---:|---:|---:|---:|---:|
-| 1 | 1.3575 | 36.83 | 1.00x | 100.0% |
-| 2 | 0.8302 | 60.22 | 1.64x | 81.8% |
-| 4 | 0.5046 | 99.09 | 2.69x | 67.3% |
-| 6 | 0.5033 | 99.34 | 2.70x | 45.0% |
+| 1 | 1.4341 | 34.86 | 1.00x | 100.0% |
+| 2 | 0.9502 | 52.62 | 1.51x | 75.5% |
+| 4 | 0.5669 | 88.19 | 2.53x | 63.2% |
+| 6 | 0.5121 | 97.64 | 2.80x | 46.7% |
+| 8 | 0.5118 | 97.70 | 2.80x | 35.0% |
+| 12 | 0.6851 | 72.98 | 2.09x | 17.4% |
 
 ![Option Throughput](docs/option_throughput.png)
 
 ### Our Extension 2 — MPI vs. Ray on $\pi$ Estimation
-We also implemented the exact same 100M-point $\pi$ workload in **Ray** (`src/distributed/pi_ray.py`). At `6` workers, MPI (`0.5011s`, `3.51x`) outperformed Ray (`0.6255s`, `2.81x`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
+We also implemented the exact same 100M-point $\pi$ workload in **Ray** (`src/distributed/pi_ray.py`). Across `6` to `8` workers, MPI (`0.4804s`/`3.69x` at `n=6`, peaking at `0.4472s`/`3.96x` at `n=8`) consistently outperformed Ray (`0.5669s`/`3.12x` at `n=6`, `0.5553s`/`3.19x` at `n=8`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
 
-- **Limitations:** Scaling efficiency drops from `85.2%` (`n=2`) to `58.5%` (`n=6`) on $\pi$—and plateaus at `~99.34 options/sec` from `n=4` to `n=6` on options—because CPU-bound processes contend once workers exceed physical CPU cores, and 50 per-option `Reduce` barriers add synchronization overhead.
+- **Limitations:** On a single Docker host, adding containers (`node0..node5`) exposes `12` MPI slots but shares physical CPU cores—so $\pi$ efficiency drops from `94.2%` (`n=2`) to `32.3%` (`n=12`), and Option throughput peaks at `~97.7 options/sec` (`n=6..8`) before dropping to `72.98 options/sec` at `n=12` due to CPU contention and 50 consecutive `MPI.Reduce` barriers.
 - **Next Steps:** Batch multiple options per `Reduce` call (vectorized 2D reduction) and deploy across separate physical Cloud VMs to scale beyond 4–6 cores.
 
 ---

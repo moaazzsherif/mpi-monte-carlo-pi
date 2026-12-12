@@ -23,7 +23,7 @@ def main() -> None:
     parser.add_argument("--points", type=int, default=10_000_000)
     parser.add_argument("--block-size", type=int, default=500_000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
 
     s_out = BENCH_DIR / "test_serial.json"
@@ -37,7 +37,7 @@ def main() -> None:
     ])
     run_cmd([
         "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(args.workers),
-        "python3", "src/distributed/pi_mpi.py",
+        "--map-by", "node", "python3", "src/distributed/pi_mpi.py",
         "--points", str(args.points), "--block-size", str(args.block_size),
         "--seed", str(args.seed), "--out", str(m_out),
     ])
@@ -78,7 +78,7 @@ def main() -> None:
     ])
     run_cmd([
         "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(args.workers),
-        "python3", "src/distributed/option_mpi.py",
+        "--map-by", "node", "python3", "src/distributed/option_mpi.py",
         "--paths", "20000000", "--block-size", "250000", "--seed", str(args.seed), "--out", str(om_out),
     ])
     os_data = json.loads(os_out.read_text(encoding="utf-8"))

@@ -1,10 +1,11 @@
-# SCx61 Capstone - 3-node Open MPI + Ray cluster definition.
+# SCx61 Capstone - 6-node Open MPI + Ray cluster definition.
 name: scx61-mc-pi
 
 services:
   node0:
     build:
       context: .
+    image: scx61-mc-pi:latest
     hostname: node0
     networks:
       - clusternet
@@ -21,6 +22,7 @@ services:
   node1:
     build:
       context: .
+    image: scx61-mc-pi:latest
     hostname: node1
     networks:
       - clusternet
@@ -40,7 +42,68 @@ services:
   node2:
     build:
       context: .
+    image: scx61-mc-pi:latest
     hostname: node2
+    networks:
+      - clusternet
+    shm_size: "512m"
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      node0:
+        condition: service_healthy
+    volumes:
+      - .:/home/student/project
+
+  node3:
+    build:
+      context: .
+    image: scx61-mc-pi:latest
+    hostname: node3
+    networks:
+      - clusternet
+    shm_size: "512m"
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      node0:
+        condition: service_healthy
+    volumes:
+      - .:/home/student/project
+
+  node4:
+    build:
+      context: .
+    image: scx61-mc-pi:latest
+    hostname: node4
+    networks:
+      - clusternet
+    shm_size: "512m"
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      node0:
+        condition: service_healthy
+    volumes:
+      - .:/home/student/project
+
+  node5:
+    build:
+      context: .
+    image: scx61-mc-pi:latest
+    hostname: node5
     networks:
       - clusternet
     shm_size: "512m"

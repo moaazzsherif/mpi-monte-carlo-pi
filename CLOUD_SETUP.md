@@ -1,6 +1,6 @@
 # Cloud Deployment Guide (Bonus)
 
-This guide runs the exact 3-node Docker + Open MPI cluster on a **remote cloud environment** (no pre-built images are pushed to Docker Hub, keeping build-time SSH keys private).
+This guide runs the exact 6-node Docker + Open MPI cluster on a **remote cloud environment** (no pre-built images are pushed to Docker Hub, keeping build-time SSH keys private).
 
 ---
 

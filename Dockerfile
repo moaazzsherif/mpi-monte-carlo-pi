@@ -52,6 +52,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN mkdir -p /home/student/project \
     && chown student:student /home/student/project
 
+# Support any nodeN hostname (node0..node5+) without host-key prompts.
+RUN printf 'Host node*\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null\n\tLogLevel ERROR\n' \
+    | tee /home/student/.ssh/config /root/.ssh/config >/dev/null \
+    && chmod 600 /home/student/.ssh/config /root/.ssh/config \
+    && chown student:student /home/student/.ssh/config
+
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh

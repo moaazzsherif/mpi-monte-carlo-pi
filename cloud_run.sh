@@ -14,7 +14,7 @@ fi
 docker --version
 docker compose version
 
-echo "=== [2/4] Building and starting 3-node MPI + Ray cluster ==="
+echo "=== [2/4] Building and starting 6-node MPI + Ray cluster ==="
 bash run.sh up
 
 echo "=== [3/4] Running smoke test & correctness test ==="
