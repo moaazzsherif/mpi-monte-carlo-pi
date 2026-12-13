@@ -1,0 +1,15 @@
+{
+  "name": "SCx61 6-Node MPI & Ray Cluster Console",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [18080],
+  "portsAttributes": {
+    "18080": {
+      "label": "Ask-the-Cluster Web Console",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postAttachCommand": "echo 'Run: docker compose up -d --wait && bash run.sh web'"
+}

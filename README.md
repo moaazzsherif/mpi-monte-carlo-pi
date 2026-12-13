@@ -19,6 +19,8 @@
 ## 2. Demo
 
 - **Demo Video (3–5 min):** [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1ZRXKLgXlLvEV3RNmDbsVrAXJmclJ8IYf/view)
+- **Interactive Web Console (Local):** [Launch at http://localhost:18080](http://localhost:18080) *(start cluster first via `bash run.sh up && bash run.sh web`)*
+- **Interactive Web Console (Cloud / 1-Click):** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/moaazzsherif/mpi-monte-carlo-pi?quickstart=1) *(then run `docker compose up -d --wait && bash run.sh web` and open forwarded port `18080`)*
 - **LinkedIn Post:** *(Link to be added by Sat 26/12/2026)*
 
 ![Cloud Benchmark Execution](docs/screenshots/03_codespaces_benchmark_results.png)
