@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCx61 — Ask the 6-Node Cluster Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="bg-network"></canvas>
+  <div class="bg-vignette"></div>
+
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-orb"></div>
+        <div>
+          <div class="brand-title" data-i18n="brandTitle">SCx61 Ask-the-Cluster Console</div>
+          <div class="brand-sub" data-i18n="brandSub">6-Node Docker MPI + Ray Cluster · Applied Finance & Monte Carlo Pi</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary Views">
+        <button class="tab-btn active" data-tab="ask" data-i18n="tabAsk">Ask Cluster</button>
+        <button class="tab-btn" data-tab="bug-lab" data-i18n="tabBug">Bug Lab (1/√N)</button>
+        <button class="tab-btn" data-tab="finance" data-i18n="tabFinance">Finance Terminal</button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div id="cluster-pill" class="status-pill">
+          <span class="dot-live"></span>
+          <span id="cluster-pill-text">Probing 6 Nodes...</span>
+        </div>
+        <button id="lang-toggle" class="lang-btn" type="button">العربية</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: ASK THE CLUSTER -->
+    <section id="panel-ask" class="view-panel active">
+      <div class="console-grid">
+        <!-- Left: Conversational Cluster Execution & Q&A -->
+        <div id="ask-card" class="glass-card">
+          <div class="card-header">
+            <div class="card-title" data-i18n="askHeader">Ask the 6-Node Cluster (Live Compute & Project Q&A)</div>
+            <span class="card-badge">--map-by node · live</span>
+          </div>
+
+          <!-- 1-Click Defense Presets -->
+          <div class="defense-bar">
+            <button class="preset-btn" data-ask="Run correctness test across 6 nodes" data-i18n="p1">Oracle Proof (6 Nodes)</button>
+            <button class="preset-btn" data-ask="Price call option S0=100 K=105 r=5% sigma=20% T=1 paths=20M on 6 ranks" data-i18n="p2">Finance 20M vs BS</button>
+            <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks" data-i18n="p3">Buggy vs Fixed Seed</button>
+            <button class="preset-btn violet" data-ask="Why does speedup peak at 8 ranks and drop at 12 ranks?" data-i18n="p4">Why 12 Ranks Drops?</button>
+          </div>
+
+          <!-- Chat Messages -->
+          <div id="chat-stream" class="chat-stream">
+            <div class="msg assistant">
+              <div class="msg-head">
+                <strong>Cluster Orchestrator Ready (node0 → node5)</strong>
+                <span class="msg-tag tag-pass">6 NODES · 12 SLOTS</span>
+              </div>
+              <div style="font-size:0.88rem;color:#cbd5e1;">
+                Ask me in <b>English or Arabic</b> to execute real MPI / Ray / Black–Scholes workloads across the 6-node Docker cluster, or ask technical questions about our architecture, `SeedSequence`, and benchmarks.
+              </div>
+            </div>
+          </div>
+
+          <!-- Composer -->
+          <form id="ask-form" class="chat-composer">
+            <div class="quick-chips">
+              <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks">MPI vs Ray (20M)</button>
+              <button type="button" class="chip" data-ask="احسب باي بـ 50 مليون نقطة على 6 نودز MPI">احسب π بـ 50M نقطة</button>
+              <button type="button" class="chip" data-ask="ليه استخدمنا SeedSequence بدل seed=42؟">ليه SeedSequence؟</button>
+              <button type="button" class="chip" data-ask="Check live cluster node health">Check Nodes</button>
+              <button type="button" class="chip" data-ask="مين عمل إيه في التيم؟">توزيع التيم</button>
+            </div>
+            <div class="composer-row">
+              <input id="ask-input" class="composer-input" type="text" autocomplete="off"
+                placeholder="Ask anything (e.g. 'Calculate Pi with 50M points on 6 MPI ranks' or 'Price call option S0=110 K=100')..." />
+              <button id="ask-send-btn" class="primary-btn" type="submit" data-i18n="sendBtn">Run / Ask</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right: Live Topology + Benchmarks -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title" data-i18n="topoHeader">Live 6-Node Cluster Topology</div>
+              <span class="card-badge">Open MPI 4.1.4</span>
+            </div>
+            <div class="topology-wrap">
+              <svg id="topo-svg" class="topo-svg" viewBox="0 0 510 296" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div id="node-pills" class="node-card-mini-grid"></div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title" data-i18n="benchHeader">Measured 6-Node Benchmarks (1..12 Workers)</div>
+              <span class="card-badge">10^8 pts · median</span>
+            </div>
+            <div style="padding:10px 16px 14px;overflow-x:auto;">
+              <table class="data-table">
+                <thead><tr><th>Framework</th><th>Workers</th><th>Median</th><th>Speedup</th><th>Eff.</th></tr></thead>
+                <tbody id="bench-pi-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BUG LAB -->
+    <section id="panel-bug-lab" class="view-panel">
+      <div class="glass-card">
+        <div class="card-header">
+          <div class="card-title" data-i18n="bugTitle">Before vs. After Bug Lab (Seed=42 vs SeedSequence)</div>
+          <span class="card-badge">docs/FAILURE_LOG.md</span>
+        </div>
+        <div class="lab-body">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:0.84rem;color:var(--text-secondary);">
+                Points:
+                <select id="bug-points" class="composer-input" style="padding:6px 10px;width:auto;">
+                  <option value="5000000">5,000,000</option>
+                  <option value="10000000" selected>10,000,000</option>
+                  <option value="50000000">50,000,000</option>
+                </select>
+              </label>
+              <label style="font-size:0.84rem;color:var(--text-secondary);">
+                MPI Ranks:
+                <select id="bug-workers" class="composer-input" style="padding:6px 10px;width:auto;">
+                  <option value="4">4 Ranks</option>
+                  <option value="6" selected>6 Ranks (1/node)</option>
+                  <option value="12">12 Ranks (all slots)</option>
+                </select>
+              </label>
+            </div>
+            <button id="bug-run-btn" class="primary-btn" type="button" data-i18n="bugRunBtn">Run Side-by-Side Proof on 6 Nodes</button>
+          </div>
+
+          <div id="bug-lab-result">
+            <div style="font-size:0.86rem;color:var(--text-secondary);">Click <b>Run Side-by-Side Proof</b> to execute <code>pi_mpi_buggy.py</code> and <code>pi_mpi.py</code> live with <code>--tag-output</code>.</div>
+          </div>
+
+          <div class="lab-grid">
+            <div class="canvas-box">
+              <canvas id="dartboard-canvas" width="520" height="320"></canvas>
+            </div>
+            <div class="canvas-box">
+              <canvas id="convergence-canvas" width="520" height="320"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FINANCE TERMINAL -->
+    <section id="panel-finance" class="view-panel">
+      <div class="lab-grid">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title" data-i18n="finTitle">Applied Finance — European Call Option Pricer</div>
+            <span class="card-badge">GBM vs Black–Scholes</span>
+          </div>
+          <div class="lab-body">
+            <div class="slider-row">
+              <label for="fin-s0">Spot Price (S₀)</label><span id="val-s0">100</span>
+              <input id="fin-s0" type="range" min="50" max="200" step="1" value="100" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-k">Strike Price (K)</label><span id="val-k">105</span>
+              <input id="fin-k" type="range" min="50" max="200" step="1" value="105" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-r">Risk-Free Rate (r)</label><span id="val-r">5.0%</span>
+              <input id="fin-r" type="range" min="0" max="15" step="0.5" value="5" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-sigma">Volatility (σ)</label><span id="val-sigma">20%</span>
+              <input id="fin-sigma" type="range" min="5" max="60" step="1" value="20" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-t">Maturity (T years)</label><span id="val-t">1.0y</span>
+              <input id="fin-t" type="range" min="0.2" max="3.0" step="0.2" value="1.0" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-paths">Monte Carlo Paths</label><span id="val-paths">20M</span>
+              <input id="fin-paths" type="range" min="5000000" max="40000000" step="5000000" value="20000000" />
+            </div>
+            <div class="slider-row">
+              <label for="fin-workers">MPI Ranks (node0..node5)</label><span id="val-workers">6</span>
+              <input id="fin-workers" type="range" min="1" max="12" step="1" value="6" />
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;">
+              <div>
+                <div class="metric-label">Analytical Black–Scholes Preview</div>
+                <div id="fin-bs-preview" class="metric-val teal" style="font-size:1.28rem;">8.021352</div>
+              </div>
+              <button id="fin-run-btn" class="primary-btn" type="button" data-i18n="finRunBtn">Price Live on MPI Cluster</button>
+            </div>
+
+            <div id="fin-live-out"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title">95% Confidence Interval & GBM Paths</div>
+              <span class="card-badge">Owen Ch. 2 Proof</span>
+            </div>
+            <div class="lab-body">
+              <div class="canvas-box">
+                <canvas id="ci-canvas" width="520" height="125"></canvas>
+              </div>
+              <div class="canvas-box">
+                <canvas id="gbm-canvas" width="520" height="230"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header">
+              <div class="card-title" data-i18n="finBenchTitle">Portfolio Throughput Scaling (50 Options × 1M Paths)</div>
+              <span class="card-badge">1..12 ranks</span>
+            </div>
+            <div style="padding:10px 16px 14px;overflow-x:auto;">
+              <table class="data-table">
+                <thead><tr><th>Ranks</th><th>Median</th><th>Options/sec</th><th>Speedup</th><th>Eff.</th></tr></thead>
+                <tbody id="bench-opt-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/network-bg.js"></script>
+  <script src="/topology.js"></script>
+  <script src="/labs.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

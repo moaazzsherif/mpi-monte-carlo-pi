@@ -85,6 +85,7 @@ docker compose up -d --build --wait
 bash run.sh test
 bash run.sh run
 bash run.sh bench
+bash run.sh web    # Interactive Ask-the-Cluster Console at http://localhost:18080
 docker compose down
 ```
 
@@ -155,6 +156,9 @@ To solve a real banking cut-off problem (pricing thousands of options daily), we
 
 ### Our Extension 2 — MPI vs. Ray on $\pi$ Estimation
 We also implemented the exact same 100M-point $\pi$ workload in **Ray** (`src/distributed/pi_ray.py`). Across `6` to `8` workers, MPI (`0.4804s`/`3.69x` at `n=6`, peaking at `0.4472s`/`3.96x` at `n=8`) consistently outperformed Ray (`0.5669s`/`3.12x` at `n=6`, `0.5553s`/`3.19x` at `n=8`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
+
+### Our Extension 3 — Interactive "Ask-the-Cluster" Web Console (`src/web/`)
+A zero-dependency Python + Canvas/SVG engineering console (`bash run.sh web` → `http://localhost:18080`) featuring a live 60fps animated network mesh, natural-language EN/AR Q&A wired directly to real `mpirun`/`ray` jobs, a 6-node (`node0..node5`) live topology visualizer, a side-by-side Bug Lab (`pi_mpi_buggy.py` vs. `pi_mpi.py`), and an interactive Black–Scholes Option Pricer.
 
 - **Limitations:** On a single Docker host, adding containers (`node0..node5`) exposes `12` MPI slots but shares physical CPU cores—so $\pi$ efficiency drops from `94.2%` (`n=2`) to `32.3%` (`n=12`), and Option throughput peaks at `~97.7 options/sec` (`n=6..8`) before dropping to `72.98 options/sec` at `n=12` due to CPU contention and 50 consecutive `MPI.Reduce` barriers.
 - **Next Steps:** Batch multiple options per `Reduce` call (vectorized 2D reduction) and deploy across separate physical Cloud VMs to scale beyond 4–6 cores.

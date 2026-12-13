@@ -7,6 +7,8 @@ services:
       context: .
     image: scx61-mc-pi:latest
     hostname: node0
+    ports:
+      - "127.0.0.1:${SCX61_WEB_PORT:-18080}:18080"
     networks:
       - clusternet
     shm_size: "512m"
