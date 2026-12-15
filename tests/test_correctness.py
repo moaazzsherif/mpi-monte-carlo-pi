@@ -24,6 +24,7 @@ def main() -> None:
     parser.add_argument("--block-size", type=int, default=500_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--option-paths", type=int, default=20_000_000)
     args = parser.parse_args()
 
     s_out = BENCH_DIR / "test_serial.json"
@@ -74,12 +75,12 @@ def main() -> None:
     om_out = BENCH_DIR / "test_opt_mpi.json"
     run_cmd([
         "python3", "src/serial/option_serial.py",
-        "--paths", "20000000", "--block-size", "250000", "--seed", str(args.seed), "--out", str(os_out),
+        "--paths", str(args.option_paths), "--block-size", "250000", "--seed", str(args.seed), "--out", str(os_out),
     ])
     run_cmd([
         "mpirun", "--hostfile", "src/distributed/hostfile", "-n", str(args.workers),
         "--map-by", "node", "python3", "src/distributed/option_mpi.py",
-        "--paths", "20000000", "--block-size", "250000", "--seed", str(args.seed), "--out", str(om_out),
+        "--paths", str(args.option_paths), "--block-size", "250000", "--seed", str(args.seed), "--out", str(om_out),
     ])
     os_data = json.loads(os_out.read_text(encoding="utf-8"))
     om_data = json.loads(om_out.read_text(encoding="utf-8"))

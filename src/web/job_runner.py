@@ -429,10 +429,15 @@ def run_bug_lab(
     }
 
 
-def run_correctness_test(workers: int = 6) -> dict[str, Any]:
-    """Execute tests/test_correctness.py against the cluster."""
+def run_correctness_test(workers: int = 6, points: int = 10_000_000) -> dict[str, Any]:
+    """Execute tests/test_correctness.py against the cluster, scaled to the caller's plan."""
     wrk = _clamp_int(workers, 6, 1, 12)
-    cmd = ["python3", "tests/test_correctness.py", "--workers", str(wrk)]
+    pts = _clamp_int(points, 10_000_000, 100_000, 10_000_000)
+    cmd = [
+        "python3", "tests/test_correctness.py",
+        "--workers", str(wrk), "--points", str(pts),
+        "--option-paths", str(min(20_000_000, pts * 2)),
+    ]
     with _JOB_LOCK:
         proc = _exec_cmd(cmd, timeout=120)
     passed = proc["returncode"] == 0 and "PASS:" in proc["stdout"]

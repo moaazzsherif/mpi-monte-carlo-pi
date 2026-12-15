@@ -333,7 +333,9 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
             if path == "/api/run/bug-lab":
                 workers = int(body.get("workers", 6))
                 points = int(body.get("points", 10_000_000))
-                denied = auth.check_plan_limits(user, workers, points, total_consumed=points * 3)
+                # Bug Lab compares duplicate-seed ranks, so it truly needs >= 2 ranks;
+                # check that real requirement instead of letting the runner clamp up past the plan.
+                denied = auth.check_plan_limits(user, max(workers, 2), points, total_consumed=points * 3)
                 if denied:
                     self._send_json(HTTPStatus.OK, denied)
                     return
@@ -346,12 +348,14 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/run/test":
-                workers = int(body.get("workers", 6))
-                denied = auth.check_plan_limits(user, workers, 10_000_000, engine="ray")
+                # Verification suite, not a Ray workload: scale it to the plan instead of gating it to Enterprise.
+                workers = int(body.get("workers", user["plan_info"]["max_workers"]))
+                points = min(10_000_000, user["plan_info"]["max_paths"])
+                denied = auth.check_plan_limits(user, workers, points, total_consumed=0)
                 if denied:
                     self._send_json(HTTPStatus.OK, denied)
                     return
-                res = jr.run_correctness_test(workers=workers)
+                res = jr.run_correctness_test(workers=workers, points=points)
                 self._send_json(HTTPStatus.OK, self._record_user_run(user, res))
                 return
 

@@ -73,7 +73,7 @@
               <li>1 MPI Rank (Single-core baseline)</li>
               <li>Up to 5M Monte Carlo paths/run</li>
               <li>Up to 5 options/portfolio</li>
-              <li>50M monthly path quota</li>
+              <li>200M monthly path quota</li>
             </ul>
             <button class="secondary-btn" type="button" data-open-auth="register" data-plan="starter" data-i18n="startFreeBtn">Start Free</button>
           </div>
@@ -185,7 +185,7 @@
             <div class="glass-card">
               <div class="card-header">
                 <div class="card-title">Empirical Terminal Distribution & VaR 95%</div>
-                <span class="card-badge">MPI.Reduce Histogram</span>
+                <span class="card-badge" id="hist-badge">Preview — run a simulation for live MPI results</span>
               </div>
               <div class="lab-body">
                 <div class="canvas-box">
@@ -391,9 +391,11 @@
           <input id="auth-password" class="composer-input" type="password" minlength="8" required placeholder="••••••••" />
         </div>
         <div id="auth-plan-group" class="field-group hidden">
-          <label for="auth-plan">Select Compute Plan</label>
+          <label for="auth-plan">Demo Compute Plan (switch anytime after sign-in, no payment in demo)</label>
           <select id="auth-plan" class="composer-input">
             <option value="starter">Starter ($0 — 1 Rank)</option>
+            <option value="pro">Pro Trader ($49 — 6 Nodes)</option>
+            <option value="enterprise">Enterprise Desk ($299 — 12 Slots + Ray)</option>
           </select>
         </div>
         <button id="auth-submit-btn" class="primary-btn" type="submit">Sign In</button>

@@ -97,10 +97,23 @@ def main() -> None:
                            headers={"Content-Type": "application/json"})
             assert st == 200 and body["kind"] == "upgrade_required" and body["suggested_plan"] == "pro", body
 
+            # Correctness suite scales to the plan (no Enterprise/Ray gate):
+            # Starter asking for 6 ranks is capped by ranks only and pointed at Pro.
             st, body = req(opener, f"{base}/api/run/test", method="POST",
                            data=json.dumps({"workers": 6}).encode(),
                            headers={"Content-Type": "application/json"})
-            assert st == 200 and body["kind"] == "upgrade_required" and body["suggested_plan"] == "enterprise", body
+            assert st == 200 and body["kind"] == "upgrade_required" and body["suggested_plan"] == "pro", body
+            assert not any("Ray" in r for r in body["reasons"]), body
+
+            # Bug Lab truly needs >= 2 ranks, so Starter is denied even at workers=1
+            st, body = req(opener, f"{base}/api/run/bug-lab", method="POST",
+                           data=json.dumps({"points": 1_000_000, "workers": 1}).encode(),
+                           headers={"Content-Type": "application/json"})
+            assert st == 200 and body["kind"] == "upgrade_required", body
+
+            # Landing copy matches enforced quotas; histogram starts labelled as preview
+            st, html = req(opener, f"{base}/")
+            assert st == 200 and b"200M monthly path quota" in html and b"Preview" in html, html[:200]
 
             # 6. Enterprise at quota limit never suggests upgrading to enterprise
             ent = auth.set_user_plan(body.get("user", {}).get("id", 2), "enterprise")

@@ -206,6 +206,7 @@
       window.NetworkFX.triggerBurst("option", 3000);
       window.ClusterLabs.drawCIGauge(r.bs_price, r.mc_price, r.ci_low, r.ci_high, r.in_95_ci);
       window.ClusterLabs.drawDistributionHistogram(r.histogram, r.S0, r.target, r.var_95_price, r.paths);
+      const histBadge = document.getElementById("hist-badge"); if (histBadge) histBadge.textContent = "MPI.Reduce Histogram";
     } else if (data.kind === "cutoff") {
       const s = data.single;
       const c = data.cluster;
@@ -411,6 +412,7 @@
       window.ClusterTopology.animateRun(res.rank_map, 3200);
       window.ClusterLabs.drawCIGauge(o.bs_price, o.mc_price, o.ci_low, o.ci_high, o.in_95_ci);
       window.ClusterLabs.drawDistributionHistogram(o.histogram, o.S0, o.target, o.var_95_price, o.paths);
+      const histBadge = document.getElementById("hist-badge"); if (histBadge) histBadge.textContent = "MPI.Reduce Histogram";
       box.innerHTML = `
         <div class="metric-grid">
           <div class="metric-box"><div class="metric-label">MC / BS Price</div><div class="metric-val cyan">$${Number(o.mc_price).toFixed(4)} / $${Number(o.bs_price).toFixed(4)}</div></div>

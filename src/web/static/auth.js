@@ -85,9 +85,10 @@
     errBox.classList.add("hidden");
     if (modalMode === "register") {
       nameGroup.classList.remove("hidden");
-      planGroup.classList.add("hidden");
-      title.textContent = "Create Free Starter Account";
-      submitBtn.textContent = "Create Account (Starter)";
+      planGroup.classList.remove("hidden");
+      title.textContent = "Create Finora Account";
+      submitBtn.textContent = "Create Account & Launch";
+      if (preselectPlan) document.getElementById("auth-plan").value = preselectPlan;
       switchBtn.textContent = "Already have an account? Sign In";
     } else {
       nameGroup.classList.add("hidden");
@@ -215,7 +216,13 @@
       try {
         const endpoint = modalMode === "register" ? "/api/auth/register" : "/api/auth/login";
         const body = modalMode === "register" ? { name, email, password } : { email, password };
-        const res = await apiJson(endpoint, { method: "POST", body: JSON.stringify(body) });
+        let res = await apiJson(endpoint, { method: "POST", body: JSON.stringify(body) });
+        if (modalMode === "register") {
+          const wantedPlan = document.getElementById("auth-plan").value;
+          if (wantedPlan && wantedPlan !== res.user.plan) {
+            res = await apiJson("/api/auth/plan", { method: "POST", body: JSON.stringify({ plan: wantedPlan }) });
+          }
+        }
         closeAuthModal();
         updateWorkspaceUserUI(res.user);
       } catch (err) {

@@ -164,17 +164,18 @@ def handle_ask(
 
     # Explicit preset actions bypass fragile keyword guessing
     if action == "test":
+        points = min(10_000_000, plan_info["max_paths"])
         if user:
-            denied = auth.check_plan_limits(user, min(explicit_workers, 6), 10_000_000, engine="ray")
+            denied = auth.check_plan_limits(user, explicit_workers, points, total_consumed=0)
             if denied:
                 return denied
-        return jr.run_correctness_test(workers=min(explicit_workers, 6))
+        return jr.run_correctness_test(workers=explicit_workers, points=points)
 
     if action == "bug_lab":
         pts = _extract_scaled_number(q, ["points", "نقطة"], default=10_000_000) or 10_000_000
-        wrk = max(2, min(explicit_workers, 6)) if not user else explicit_workers
+        wrk = explicit_workers
         if user:
-            denied = auth.check_plan_limits(user, wrk, pts, total_consumed=pts * 3)
+            denied = auth.check_plan_limits(user, max(wrk, 2), pts, total_consumed=pts * 3)
             if denied:
                 return denied
         return jr.run_bug_lab(points=pts, workers=max(2, wrk), seed=42)
@@ -195,19 +196,19 @@ def handle_ask(
 
     # 1. Correctness test (check before generic 'nodes' health!)
     if _has_any(lower, ["correctness", "test", "oracle", "اختبار", "تطابق", "تست"]):
-        wrk = min(explicit_workers, 6) if not user else explicit_workers
+        points = min(10_000_000, plan_info["max_paths"])
         if user:
-            denied = auth.check_plan_limits(user, wrk, 10_000_000, engine="ray")
+            denied = auth.check_plan_limits(user, explicit_workers, points, total_consumed=0)
             if denied:
                 return denied
-        return jr.run_correctness_test(workers=min(wrk, 6))
+        return jr.run_correctness_test(workers=explicit_workers, points=points)
 
     # 2. Bug Lab
     if _has_any(lower, ["bug", "buggy", "seed=42", "duplicate", "باج", "مكرر"]):
         pts = _extract_scaled_number(q, ["points", "نقطة"], default=10_000_000) or 10_000_000
-        wrk = max(2, min(explicit_workers, 6)) if not user else explicit_workers
+        wrk = explicit_workers
         if user:
-            denied = auth.check_plan_limits(user, wrk, pts, total_consumed=pts * 3)
+            denied = auth.check_plan_limits(user, max(wrk, 2), pts, total_consumed=pts * 3)
             if denied:
                 return denied
         return jr.run_bug_lab(points=pts, workers=max(2, wrk), seed=42)
