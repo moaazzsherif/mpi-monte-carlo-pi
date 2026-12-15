@@ -619,6 +619,12 @@ pre.log-pre {
   width: 100%;
   height: auto;
   display: block;
+  direction: ltr;
+}
+
+select.composer-input option {
+  background-color: #0b1426;
+  color: #f1f5f9;
 }
 
 .node-card-mini-grid {

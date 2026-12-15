@@ -79,6 +79,12 @@
     return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
+  function formatRichText(s) {
+    return escapeHtml(s)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code style=\"font-family:var(--font-mono);color:#67e8f9;background:rgba(6,182,212,0.12);padding:1px 5px;border-radius:4px;\">$1</code>");
+  }
+
   async function apiFetch(url, opts) {
     const res = await fetch(url, {
       headers: { "Content-Type": "application/json" },
@@ -168,7 +174,7 @@
       window.ClusterTopology.animateRun(data.rank_map, 3000);
       window.NetworkFX.triggerBurst("option", 3000);
       window.ClusterLabs.drawCIGauge(r.bs_price, r.mc_price, r.ci_low, r.ci_high, r.in_95_ci);
-      window.ClusterLabs.drawDistributionHistogram(r.histogram, r.S0, r.target, r.var_95_price);
+      window.ClusterLabs.drawDistributionHistogram(r.histogram, r.S0, r.target, r.var_95_price, r.paths);
     } else if (data.kind === "cutoff") {
       const s = data.single;
       const c = data.cluster;
@@ -196,7 +202,7 @@
           <strong>${escapeHtml(data.title)}</strong>
           <span class="msg-tag tag-info">FINORA KNOWLEDGE</span>
         </div>
-        <div style="white-space:pre-wrap;font-size:0.88rem;color:#e2e8f0;">${escapeHtml(data.answer)}</div>
+        <div style="white-space:pre-wrap;font-size:0.88rem;color:#e2e8f0;">${formatRichText(data.answer)}</div>
         ${btn}
       `;
     } else if (data.kind === "pi_compare") {
@@ -218,6 +224,53 @@
       `;
       window.ClusterTopology.animateRun(data.rank_map, 3000);
       window.NetworkFX.triggerBurst("mpi", 3000);
+    } else if (data.kind === "pi_single") {
+      const r = data.result;
+      card.innerHTML = `
+        <div class="msg-head">
+          <strong>Pi Estimation (${escapeHtml(data.mode.toUpperCase())} · ${data.workers} workers)</strong>
+          <span class="msg-tag tag-pass">LIVE CLUSTER RUN</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric-box"><div class="metric-label">Estimated π</div><div class="metric-val teal">${Number(r.estimated_pi).toFixed(10)}</div></div>
+          <div class="metric-box"><div class="metric-label">Abs Error</div><div class="metric-val cyan">${Number(r.abs_error).toExponential(3)}</div></div>
+          <div class="metric-box"><div class="metric-label">Inside / Points</div><div class="metric-val">${Number(r.total_inside).toLocaleString()} / ${Number(r.total_points).toLocaleString()}</div></div>
+          <div class="metric-box"><div class="metric-label">Wall Time</div><div class="metric-val violet">${Number(r.elapsed_sec).toFixed(4)}s</div></div>
+        </div>
+        ${buildTraceDrawer(data)}
+      `;
+      if (data.rank_map && data.rank_map.length) window.ClusterTopology.animateRun(data.rank_map, 3000);
+      window.NetworkFX.triggerBurst(data.mode, 3000);
+    } else if (data.kind === "bug_lab") {
+      const b = data.buggy.data;
+      const f = data.fixed.data;
+      card.innerHTML = `
+        <div class="msg-head">
+          <strong>Bug Lab: Duplicate Seed=42 vs. SeedSequence (${Number(data.requested_points).toLocaleString()} pts · ${data.workers} ranks)</strong>
+          <span class="msg-tag tag-pass">BUG REPRODUCED & FIXED</span>
+        </div>
+        <div class="split-compare">
+          <div class="bug-panel">
+            <div style="color:#fda4af;font-weight:700;font-size:0.84rem;margin-bottom:6px;">BEFORE — pi_mpi_buggy.py (FAIL)</div>
+            <div style="font-family:var(--font-mono);font-size:0.78rem;">
+              Processed: ${Number(b.total_points).toLocaleString()} (dropped ${data.buggy.dropped_points})<br>
+              Diff vs Oracle: <span style="color:#fda4af">${data.buggy.inside_diff}</span><br>
+              π = ${Number(b.estimated_pi).toFixed(10)}
+            </div>
+          </div>
+          <div class="fix-panel">
+            <div style="color:#6ee7b7;font-weight:700;font-size:0.84rem;margin-bottom:6px;">AFTER — pi_mpi.py (PASS)</div>
+            <div style="font-family:var(--font-mono);font-size:0.78rem;">
+              Processed: ${Number(f.total_points).toLocaleString()} (dropped 0)<br>
+              Diff vs Oracle: <span style="color:#6ee7b7">0 (exact match)</span><br>
+              π = ${Number(f.estimated_pi).toFixed(10)}
+            </div>
+          </div>
+        </div>
+        ${buildTraceDrawer(data)}
+      `;
+      window.ClusterTopology.animateRun(data.rank_map, 3200);
+      window.NetworkFX.triggerBurst("bug", 3200);
     } else if (data.kind === "test") {
       card.innerHTML = `
         <div class="msg-head">
@@ -325,7 +378,7 @@
       const o = res.result;
       window.ClusterTopology.animateRun(res.rank_map, 3200);
       window.ClusterLabs.drawCIGauge(o.bs_price, o.mc_price, o.ci_low, o.ci_high, o.in_95_ci);
-      window.ClusterLabs.drawDistributionHistogram(o.histogram, o.S0, o.target, o.var_95_price);
+      window.ClusterLabs.drawDistributionHistogram(o.histogram, o.S0, o.target, o.var_95_price, o.paths);
       box.innerHTML = `
         <div class="metric-grid">
           <div class="metric-box"><div class="metric-label">MC / BS Price</div><div class="metric-val cyan">$${Number(o.mc_price).toFixed(4)} / $${Number(o.bs_price).toFixed(4)}</div></div>

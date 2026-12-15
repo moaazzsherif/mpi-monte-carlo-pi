@@ -22,7 +22,7 @@ PLANS: dict[str, dict[str, Any]] = {
         "max_workers": 1,
         "max_paths": 5_000_000,
         "max_options": 5,
-        "monthly_paths_quota": 50_000_000,
+        "monthly_paths_quota": 200_000_000,
         "ray_enabled": False,
         "export_enabled": False,
         "badge": "1 Node · 1 Rank",

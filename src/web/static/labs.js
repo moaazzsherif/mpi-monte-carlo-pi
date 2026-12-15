@@ -277,7 +277,7 @@
     ctx.fillText(`Strike K=${K}`, w - 102, Math.max(36, yK - 6));
   }
 
-  function drawDistributionHistogram(bins, S0, targetPx, var95Price) {
+  function drawDistributionHistogram(bins, S0, targetPx, var95Price, pathsCount) {
     const canvas = document.getElementById("hist-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -345,7 +345,8 @@
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "600 11.5px ui-monospace, monospace";
-    ctx.fillText("Terminal Price Distribution (20M-Path Empirical Histogram)", pad.l, 18);
+    const pLabel = pathsCount ? `${(pathsCount / 1_000_000).toFixed(pathsCount >= 1_000_000 ? 0 : 1)}M-Path` : "Empirical";
+    ctx.fillText(`Terminal Price Distribution (${pLabel} Histogram)`, pad.l, 18);
     ctx.fillStyle = "#94a3b8";
     ctx.fillText(`$${minP.toFixed(0)}`, pad.l, h - 10);
     ctx.fillText(`Spot $${S0}`, Math.max(pad.l + 40, xOf(S0) - 22), h - 10);
@@ -365,7 +366,7 @@
       const cnt = Math.round(1000 * Math.exp(-0.5 * z * z));
       return { lo, hi: lo + 2.5, count: cnt };
     });
-    drawDistributionHistogram(demoBins, 100, 105, 75.5);
+    drawDistributionHistogram(demoBins, 100, 105, 75.5, 20_000_000);
   }
 
   window.ClusterLabs = {

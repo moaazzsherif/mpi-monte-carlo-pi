@@ -115,6 +115,20 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 res["workers"], res["points"] * 3, m["elapsed_sec"],
                 {"exact_match": res["exact_match"]},
             )
+        elif kind == "bug_lab":
+            auth.record_run(
+                user["id"], "bug_lab",
+                f"Bug Lab ({res['requested_points']:,} pts): buggy diff={res['buggy']['inside_diff']} -> fixed diff=0",
+                res["workers"], res["requested_points"], res["fixed"]["data"]["elapsed_sec"],
+                {"exact_match": res["fixed"]["exact_oracle_match"]},
+            )
+        elif kind == "test":
+            auth.record_run(
+                user["id"], "test",
+                f"Correctness Suite ({res['workers']}W): {'PASS' if res['passed'] else 'FAIL'}",
+                res["workers"], 0, res["wall_sec"],
+                {"passed": res["passed"]},
+            )
         refreshed = auth.get_user_by_token(self._get_session_token())
         if refreshed:
             res["user"] = refreshed

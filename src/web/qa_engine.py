@@ -69,14 +69,19 @@ def _has_any(text: str, terms: list[str]) -> bool:
     return any(t in lower for t in terms)
 
 
+def _has_word(text: str, words: list[str]) -> bool:
+    lower = text.lower()
+    return any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", lower) for w in words)
+
+
 def _knowledge_answer(question: str, lang: str) -> dict[str, Any] | None:
     lower = question.lower()
     is_ar = lang == "ar" or bool(re.search(r"[\u0600-\u06FF]", question))
     run_verbs = [
-        "run", "execute", "calculate", "compute", "price ", "estimate", "compare", "test", "show me", "simulate",
+        "run", "execute", "calculate", "compute", "price", "estimate", "compare", "test", "show", "simulate",
         "شغل", "شغّل", "نفذ", "نفّذ", "احسب", "سعر", "سعّر", "قارن", "وريني", "اختبر", "اعمل", "حاكي",
     ]
-    wants_exec = _has_any(lower, run_verbs)
+    wants_exec = _has_word(lower, run_verbs) and not _has_word(lower, ["why", "how", "ليه", "إزاي", "ازاي"])
 
     if _has_any(lower, ["seedsequence", "seed=42", "duplicate", "bug", "باج", "مكرر", "سيد"]) and not wants_exec:
         return {
@@ -125,6 +130,20 @@ def _knowledge_answer(question: str, lang: str) -> dict[str, Any] | None:
             ),
         }
 
+    if _has_any(lower, ["black-scholes", "confidence", "average", "متوسط", "بلاك شولز", "ثقة"]) and not wants_exec:
+        return {
+            "kind": "knowledge",
+            "topic": "option_math",
+            "title": "Option Pricing Theory & 95% Confidence Interval" if not is_ar else "نظرية تسعير الـ Option ومجال الثقة",
+            "answer": (
+                "Under risk-neutral Geometric Brownian Motion (GBM), future stock price `S_T` is random (`Z ~ N(0,1)`), so the fair European Call price is the discounted average payoff `exp(-rT) * E[max(S_T - K, 0)]`.\n\n"
+                "We verify accuracy via the 95% Confidence Interval `MC ± 1.96 * SE`: at `20M` paths (`S0=100, K=105, r=5%, sigma=20%, T=1`), exact **Black–Scholes (`8.021352`)** lies strictly inside **`[8.018625, 8.030193]`** (`MC = 8.024409`)."
+                if not is_ar else
+                "تحت نموذج Geometric Brownian Motion، المتغير العشوائي هو `Z ~ N(0,1)` وسعر الـ Option العادل هو المتوسط المخصوم للربح `exp(-rT) * E[max(S_T - K, 0)]`.\n\n"
+                "وبنثبت الدقة عن طريق الـ **95% Confidence Interval (`MC ± 1.96 * SE`)**: عند 20 مليون مسار طلع **`MC = 8.024409`** وده حاصر قيمة **Black–Scholes المضبوطة (`8.021352`)** جوه `[8.018625, 8.030193]`."
+            ),
+        }
+
     return None
 
 
@@ -141,23 +160,18 @@ def handle_ask(question: str, lang: str = "en", user: dict[str, Any] | None = No
     lower = q.lower()
     plan_info = auth.PLANS.get(user["plan"], auth.PLANS["starter"]) if user else auth.PLANS["pro"]
     explicit_workers = _extract_workers(q, default=plan_info["max_workers"])
-    # Cap default paths conservatively to respect active plan unless user asks higher
     default_paths = min(plan_info["max_paths"], 20_000_000)
 
-    # 1. Cluster status / health
-    if _has_any(lower, ["status", "health", "ping", "nodes", "حالة", "النودز", "شغالين"]):
-        return {"kind": "status", **jr.get_cluster_status(probe=True)}
-
-    # 2. Correctness test
+    # 1. Correctness test (check before generic 'nodes' health!)
     if _has_any(lower, ["correctness", "test", "oracle", "اختبار", "تطابق", "تست"]):
         return jr.run_correctness_test(workers=min(explicit_workers, 6))
 
-    # 3. Bug Lab
+    # 2. Bug Lab
     if _has_any(lower, ["bug", "buggy", "seed=42", "duplicate", "باج", "مكرر"]):
         pts = _extract_scaled_number(q, ["points", "نقطة"], default=10_000_000) or 10_000_000
         return jr.run_bug_lab(points=pts, workers=max(2, min(explicit_workers, 6)), seed=42)
 
-    # 4. Bank Portfolio Market Cut-Off stress test
+    # 3. Bank Portfolio Market Cut-Off stress test
     if _has_any(lower, ["cut-off", "cutoff", "portfolio", "bank", "محفظة", "بنك", "إغلاق", "ميعاد"]):
         n_opts = _extract_scaled_number(q, ["options", "option", "اوبشن", "عقود"], default=min(25, plan_info["max_options"])) or 25
         p_per_opt = _extract_scaled_number(q, ["paths", "مسار"], default=1_000_000) or 1_000_000
@@ -167,7 +181,7 @@ def handle_ask(question: str, lang: str = "en", user: dict[str, Any] | None = No
                 return denied
         return jr.run_cutoff_sim(options=n_opts, paths_per_option=p_per_opt, cluster_workers=explicit_workers)
 
-    # 5. Pi / Ray / Serial comparison (Engine mode)
+    # 4. Pi / Ray / Serial comparison (Engine mode)
     if _has_any(lower, ["pi", "باي", "ray", "راي", "serial", "سيريال"]):
         pts = _extract_scaled_number(q, ["points", "point", "نقطة"], default=default_paths) or default_paths
         mode = "compare" if _has_any(lower, ["compare", "vs", "all", "قارن"]) else ("ray" if ("ray" in lower or "راي" in lower) else "mpi")
@@ -176,6 +190,10 @@ def handle_ask(question: str, lang: str = "en", user: dict[str, Any] | None = No
             if denied:
                 return denied
         return jr.run_pi(mode=mode, points=pts, workers=explicit_workers)
+
+    # 5. Cluster status / health (specific health/status phrases so 'on 6 nodes' doesn't steal option/risk queries)
+    if _has_any(lower, ["status", "health", "ping", "alive", "حالة", "شغالين", "node health", "check nodes", "cluster nodes"]):
+        return {"kind": "status", **jr.get_cluster_status(probe=True)}
 
     # 6. Default Finora Advisor: Stock Risk + Option Valuation
     s0 = _extract_float_param(q, ["s0", "spot", "stock", "price", "سهم", "سعره", "سعر"], 100.0) or 100.0
