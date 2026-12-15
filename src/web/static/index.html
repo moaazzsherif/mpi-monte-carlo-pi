@@ -63,49 +63,51 @@
       <section style="display:flex;flex-direction:column;gap:12px;">
         <h2 style="font-size:1.1rem;text-align:center;color:#e2e8f0;" data-i18n="pricingTitle">Compute Plans Backed by Real Cluster Nodes</h2>
         <div class="pricing-grid">
-          <div class="glass-card plan-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>Starter</strong>
+          <div class="glass-card plan-card tier-starter">
+            <div class="plan-head">
               <span class="card-badge">1 Node · 1 Rank</span>
+              <strong class="plan-title">Starter</strong>
             </div>
             <div class="plan-price">$0<span>/mo</span></div>
             <ul class="plan-features">
-              <li>1 MPI Rank (Single-core baseline)</li>
-              <li>Up to 5M Monte Carlo paths/run</li>
-              <li>Up to 5 options/portfolio</li>
-              <li>200M monthly path quota</li>
+              <li class="ok">1 MPI Rank (Single-core baseline)</li>
+              <li class="ok">Up to 5M Monte Carlo paths/run</li>
+              <li class="ok">Up to 5 options · 200M monthly path quota</li>
+              <li class="locked">6-Node Scaling & Bug Lab</li>
+              <li class="locked">Ray Multi-Worker Engine</li>
             </ul>
             <button class="secondary-btn" type="button" data-open-auth="register" data-plan="starter" data-i18n="startFreeBtn">Start Free</button>
           </div>
 
-          <div class="glass-card plan-card popular">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>Pro Trader</strong>
+          <div class="glass-card plan-card tier-pro popular">
+            <div class="plan-head">
               <span class="card-badge" style="color:#5eead4;border-color:rgba(45,212,191,0.5);">MOST POPULAR · 6 Nodes</span>
+              <strong class="plan-title">Pro Trader</strong>
             </div>
             <div class="plan-price">$49<span>/mo</span></div>
             <ul class="plan-features">
-              <li>6 MPI Ranks across node0..node5</li>
-              <li>Up to 20M paths/run + VaR 95%</li>
-              <li>25-Option Cut-Off Stress Test</li>
-              <li>Black–Scholes 95% CI + JSON export</li>
+              <li class="ok">6 MPI Ranks across node0..node5</li>
+              <li class="ok">Up to 20M paths/run + VaR 95%</li>
+              <li class="ok">25-Option Cut-Off Desk & Bug Lab</li>
+              <li class="ok">300M monthly quota & JSON export</li>
+              <li class="locked">12 MPI Slots & Ray Engine</li>
             </ul>
-            <button class="primary-btn" type="button" data-open-auth="register" data-plan="pro" data-i18n="getProBtn">Get Pro Trader</button>
+            <button class="primary-btn" type="button" data-open-auth="register" data-plan="pro" data-i18n="getProBtn">Try Pro in Demo</button>
           </div>
 
-          <div class="glass-card plan-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>Enterprise Desk</strong>
+          <div class="glass-card plan-card tier-enterprise">
+            <div class="plan-head">
               <span class="card-badge" style="color:#c4b5fd;border-color:rgba(139,92,246,0.45);">12 Slots + Ray</span>
+              <strong class="plan-title">Enterprise Desk</strong>
             </div>
             <div class="plan-price">$299<span>/mo</span></div>
             <ul class="plan-features">
-              <li>Full 6-Node Cluster (12 MPI slots)</li>
-              <li>MPI + Ray multi-worker engines</li>
-              <li>Up to 100M paths & 100 options</li>
-              <li>2B path quota & Priority Reduce</li>
+              <li class="ok">Full 6-Node Cluster (12 MPI slots)</li>
+              <li class="ok">MPI + Ray multi-worker engines</li>
+              <li class="ok">Up to 100M paths & 100 options</li>
+              <li class="ok">2B quota · Correctness Suite & Priority</li>
             </ul>
-            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="enterprise" data-i18n="getEntBtn">Choose Enterprise</button>
+            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="enterprise" data-i18n="getEntBtn">Try Enterprise in Demo</button>
           </div>
         </div>
       </section>
@@ -137,6 +139,12 @@
         </div>
       </div>
 
+      <!-- Active Plan Capabilities Strip -->
+      <div id="plan-caps-strip" class="plan-caps-strip">
+        <span id="caps-summary">Active Plan Capabilities...</span>
+        <button class="mini-btn" type="button" onclick="window.FinoraAuth.openPlanModal()">Compare / Switch Plans</button>
+      </div>
+
       <!-- TAB 1: ASK ADVISOR -->
       <section id="panel-advisor" class="view-panel active">
         <div class="console-grid">
@@ -147,10 +155,11 @@
             </div>
 
             <div class="defense-bar">
-              <button class="preset-btn" data-ask="Stock at 100 with 25% vol — odds above 115 in 1 year using 20M paths?">Stock Odds Above $115</button>
-              <button class="preset-btn" data-ask="Price 20 options portfolio before market cut-off">Bank Cut-Off (20 Options)</button>
-              <button class="preset-btn violet" data-ask="سهم سعره 100 وتقلبه 25%، إيه احتمال يعدي 115 بـ 20 مليون مسار؟">احتمال صعود السهم (عربي)</button>
-              <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks" data-action="bug_lab">Committee: Buggy vs Fixed</button>
+              <button class="preset-btn" data-ask="Stock at 100 with 25% vol — odds above 115 in 1 year using 5M paths?">Quick Risk (5M · Starter)</button>
+              <button class="preset-btn" data-min-plan="pro" data-ask="Stock at 100 with 25% vol — odds above 115 in 1 year using 20M paths?">Stock Odds Above $115 <span class="tier-tag pro">Pro 6R</span></button>
+              <button class="preset-btn" data-min-plan="pro" data-ask="Price 20 options portfolio before market cut-off">Bank Cut-Off (20 Opts) <span class="tier-tag pro">Pro 6R</span></button>
+              <button class="preset-btn violet" data-min-plan="pro" data-ask="سهم سعره 100 وتقلبه 25%، إيه احتمال يعدي 115 بـ 20 مليون مسار؟">احتمال صعود السهم (عربي) <span class="tier-tag pro">Pro</span></button>
+              <button class="preset-btn rose" data-min-plan="pro" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks" data-action="bug_lab">Committee: Bug Lab <span class="tier-tag pro">Pro</span></button>
             </div>
 
             <div id="chat-stream" class="chat-stream">
@@ -167,10 +176,10 @@
 
             <form id="ask-form" class="chat-composer">
               <div class="quick-chips">
-                <button type="button" class="chip" data-ask="Price call option S0=110 K=100 sigma=25% paths=20M">Option S0=110 K=100</button>
-                <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks" data-action="pi_compare">MPI vs Ray (20M)</button>
+                <button type="button" class="chip" data-min-plan="pro" data-ask="Price call option S0=110 K=100 sigma=25% paths=20M">Option 20M <span class="tier-tag pro">Pro</span></button>
+                <button type="button" class="chip" data-min-plan="enterprise" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks" data-action="pi_compare">MPI vs Ray <span class="tier-tag ent">Enterprise</span></button>
                 <button type="button" class="chip" data-ask="ليه الأداء بيوصل قمته عند 8 ranks ويقل عند 12؟">Why 12 Ranks Drops?</button>
-                <button type="button" class="chip" data-ask="Run correctness test across 6 nodes" data-action="test">Run Correctness Test</button>
+                <button type="button" class="chip" data-min-plan="pro" data-ask="Run correctness test across 6 nodes" data-action="test">Correctness Suite <span class="tier-tag pro">Pro 6R</span></button>
               </div>
               <div class="composer-row">
                 <input id="ask-input" class="composer-input" type="text" autocomplete="off"
@@ -207,9 +216,10 @@
                   <label style="font-size:0.82rem;color:var(--text-secondary);">
                     Portfolio:
                     <select id="cutoff-opts" class="composer-input" style="padding:5px 8px;width:auto;">
-                      <option value="10">10 Options</option>
-                      <option value="20" selected>20 Options</option>
-                      <option value="25">25 Options</option>
+                      <option value="5">5 Options (Starter)</option>
+                      <option value="10">10 Options (Pro)</option>
+                      <option value="20" selected>20 Options (Pro)</option>
+                      <option value="25">25 Options (Pro Max)</option>
                       <option value="50">50 Options (Enterprise)</option>
                     </select>
                   </label>
@@ -407,9 +417,12 @@
 
   <!-- PLAN UPGRADE / SWITCH MODAL -->
   <div id="plan-modal" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:740px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-size:1.12rem;">Switch or Upgrade Finora Compute Plan</h3>
+    <div class="modal-card" style="max-width:920px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <h3 style="font-size:1.12rem;">Switch or Upgrade Finora Compute Plan</h3>
+          <div style="font-size:0.78rem;color:var(--text-secondary);">Each plan directly controls live MPI ranks, path caps, and Ray access on the 6-node cluster.</div>
+        </div>
         <button id="plan-close-btn" class="mini-btn" type="button">✕</button>
       </div>
       <div id="plan-modal-cards" class="pricing-grid"></div>

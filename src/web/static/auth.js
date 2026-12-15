@@ -37,8 +37,39 @@
     workspace.classList.remove("hidden");
 
     const pInfo = user.plan_info || {};
+    const planBtn = document.getElementById("user-plan-btn");
     const planLabel = document.getElementById("user-plan-label");
+    if (planBtn) {
+      planBtn.className = `plan-pill tier-${user.plan}`;
+    }
     if (planLabel) planLabel.textContent = `${pInfo.name || user.plan} (${pInfo.max_workers || 1}R)`;
+
+    const capsEl = document.getElementById("caps-summary");
+    if (capsEl) {
+      const rayTxt = pInfo.ray_enabled ? "✓ Ray + 12 Slots" : "🔒 Ray (Enterprise)";
+      const bugTxt = (pInfo.max_workers || 1) >= 2 ? "✓ 6-Node MPI & Bug Lab" : "🔒 6-Node Scaling (Pro)";
+      capsEl.innerHTML = `<b style="color:#f8fafc;">${pInfo.name}</b> · Max <code>${pInfo.max_workers}</code> Rank(s) · <code>${((pInfo.max_paths || 0) / 1_000_000).toFixed(0)}M</code> Paths/Run · <code>${pInfo.max_options}</code> Options · ${bugTxt} · ${rayTxt}`;
+    }
+
+    // Auto-select compatible Cut-Off portfolio size & Bug Lab ranks for active plan
+    const cutoffSel = document.getElementById("cutoff-opts");
+    if (cutoffSel && Number(cutoffSel.value) > (pInfo.max_options || 5)) {
+      cutoffSel.value = user.plan === "starter" ? "5" : "20";
+    }
+    const bugWorkersSel = document.getElementById("bug-workers");
+    if (bugWorkersSel && pInfo.max_workers >= 6 && Number(bugWorkersSel.value) > pInfo.max_workers) {
+      bugWorkersSel.value = "6";
+    }
+
+    // Highlight locked tier tags on presets when below required plan
+    const tierOrder = { starter: 0, pro: 1, enterprise: 2 };
+    const curRank = tierOrder[user.plan] ?? 0;
+    document.querySelectorAll("[data-min-plan]").forEach((el) => {
+      const req = el.getAttribute("data-min-plan");
+      const locked = curRank < (tierOrder[req] ?? 0);
+      el.style.opacity = locked ? "0.62" : "1";
+      el.title = locked ? `Requires ${req.toUpperCase()} plan (click to preview upgrade)` : "";
+    });
 
     const userEmailEl = document.getElementById("user-name-label");
     if (userEmailEl) userEmailEl.textContent = user.name || user.email;
@@ -111,19 +142,26 @@
     container.innerHTML = allPlans
       .map((p) => {
         const isCurrent = p.id === curId;
+        const quotaLabel = p.monthly_paths_quota >= 1_000_000_000
+          ? `${(p.monthly_paths_quota / 1_000_000_000).toFixed(0)}B`
+          : `${(p.monthly_paths_quota / 1_000_000).toFixed(0)}M`;
         return `
-          <div class="glass-card plan-card ${p.id === "pro" ? "popular" : ""}" style="padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${p.name}</strong>
+          <div class="glass-card plan-card tier-${p.id}" style="padding:18px;">
+            <div class="plan-head">
               <span class="card-badge">${p.badge}</span>
+              <strong class="plan-title">${p.name}</strong>
             </div>
-            <div class="plan-price" style="font-size:1.35rem;">$${p.price_usd}<span>/mo</span></div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);">
-              Up to ${p.max_workers} MPI ranks · ${(p.max_paths / 1_000_000).toFixed(0)}M paths/run · ${p.max_options} options${p.ray_enabled ? " · Ray enabled" : ""}
-            </div>
-            <button class="${isCurrent ? "secondary-btn" : "primary-btn"}" style="padding:7px 12px;font-size:0.82rem;"
+            <div class="plan-price">$${p.price_usd}<span>/mo</span></div>
+            <ul class="plan-features" style="font-size:0.8rem;">
+              <li class="ok">Up to ${p.max_workers} MPI rank(s)</li>
+              <li class="ok">${(p.max_paths / 1_000_000).toFixed(0)}M paths/run · ${p.max_options} options</li>
+              <li class="ok">${quotaLabel} monthly path quota</li>
+              <li class="${p.max_workers >= 6 ? "ok" : "locked"}">6-Node Cut-Off & Bug Lab</li>
+              <li class="${p.ray_enabled ? "ok" : "locked"}">Ray Engine & Correctness Suite</li>
+            </ul>
+            <button class="${isCurrent ? "secondary-btn" : "primary-btn"}" style="padding:8px 12px;font-size:0.82rem;width:100%;"
               ${isCurrent ? "disabled" : ""} onclick="window.FinoraAuth.switchPlan('${p.id}')">
-              ${isCurrent ? "Current Plan" : `Switch to ${p.name}`}
+              ${isCurrent ? "Current Active Plan" : `Switch to ${p.name}`}
             </button>
           </div>
         `;
@@ -235,7 +273,16 @@
       btn.addEventListener("click", loginDemo);
     });
     document.querySelectorAll("[data-open-auth]").forEach((btn) => {
-      btn.addEventListener("click", () => openAuthModal(btn.getAttribute("data-open-auth"), btn.getAttribute("data-plan")));
+      btn.addEventListener("click", async () => {
+        const targetPlan = btn.getAttribute("data-plan");
+        if (targetPlan === "pro" || targetPlan === "enterprise") {
+          // Demo Sandbox directly logs in and switches to Pro/Enterprise when clicking Try in Demo
+          await loginDemo();
+          await switchPlan(targetPlan);
+          return;
+        }
+        openAuthModal(btn.getAttribute("data-open-auth"), targetPlan);
+      });
     });
     document.getElementById("user-plan-btn").addEventListener("click", openPlanModal);
     document.getElementById("logout-btn").addEventListener("click", logout);
