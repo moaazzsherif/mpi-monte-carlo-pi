@@ -345,8 +345,10 @@
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "600 11.5px ui-monospace, monospace";
-    const pLabel = pathsCount ? `${(pathsCount / 1_000_000).toFixed(pathsCount >= 1_000_000 ? 0 : 1)}M-Path` : "Empirical";
-    ctx.fillText(`Terminal Price Distribution (${pLabel} Histogram)`, pad.l, 18);
+    const pLabel = pathsCount
+      ? `${(pathsCount / 1_000_000).toFixed(pathsCount >= 1_000_000 ? 0 : 1)}M-Path Histogram`
+      : "Preview · Run Simulation for Live Data";
+    ctx.fillText(`Terminal Price Distribution (${pLabel})`, pad.l, 18);
     ctx.fillStyle = "#94a3b8";
     ctx.fillText(`$${minP.toFixed(0)}`, pad.l, h - 10);
     ctx.fillText(`Spot $${S0}`, Math.max(pad.l + 40, xOf(S0) - 22), h - 10);
@@ -366,7 +368,7 @@
       const cnt = Math.round(1000 * Math.exp(-0.5 * z * z));
       return { lo, hi: lo + 2.5, count: cnt };
     });
-    drawDistributionHistogram(demoBins, 100, 105, 75.5, 20_000_000);
+    drawDistributionHistogram(demoBins, 100, 105, 75.5, 0);
   }
 
   window.ClusterLabs = {

@@ -3,6 +3,7 @@ import argparse
 import json
 import mimetypes
 import sys
+import traceback
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,10 @@ sys.path.insert(0, str(WEB_DIR))
 import auth_store as auth  # noqa: E402
 import job_runner as jr  # noqa: E402
 import qa_engine as qa  # noqa: E402
+
+
+class PayloadTooLargeError(Exception):
+    """Raised when HTTP request body exceeds maximum allowed size."""
 
 
 class FinoraWebHandler(BaseHTTPRequestHandler):
@@ -38,6 +43,12 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
             return auth_hdr[7:].strip()
         return None
 
+    def _session_cookie(self, value: str, max_age: int | None = None) -> str:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").lower()
+        secure_attr = "; Secure" if proto == "https" else ""
+        age_attr = f"; Max-Age={max_age}" if max_age is not None else ""
+        return f"finora_session={value}; Path=/; HttpOnly; SameSite=Lax{secure_attr}{age_attr}"
+
     def _current_user(self) -> dict | None:
         return auth.get_user_by_token(self._get_session_token())
 
@@ -53,15 +64,29 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _read_json_body(self) -> dict:
-        length = int(self.headers.get("Content-Length", "0") or "0")
-        if length <= 0 or length > 262_144:
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length header.") from exc
+        if length < 0:
+            raise ValueError("Invalid Content-Length header.")
+        if length > 262_144:
+            raise PayloadTooLargeError("Payload exceeds 256 KB limit.")
+        if length == 0:
             return {}
-        return json.loads(self.rfile.read(length).decode("utf-8"))
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Invalid JSON request body.") from exc
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object.")
+        return data
 
-    def _serve_static(self, rel_path: str) -> None:
+    def _serve_static(self, rel_path: str, head_only: bool = False) -> None:
         clean = "index.html" if rel_path in {"", "/"} else rel_path.lstrip("/")
+        static_root = STATIC_DIR.resolve()
         target = (STATIC_DIR / clean).resolve()
-        if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
+        if not target.is_relative_to(static_root) or not target.is_file():
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "File not found"})
             return
         mime, _ = mimetypes.guess_type(str(target))
@@ -71,7 +96,8 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        if not head_only:
+            self.wfile.write(data)
 
     def _record_user_run(self, user: dict, res: dict) -> dict:
         """Persist compute run metrics to SQLite and return refreshed user quota info."""
@@ -119,7 +145,7 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
             auth.record_run(
                 user["id"], "bug_lab",
                 f"Bug Lab ({res['requested_points']:,} pts): buggy diff={res['buggy']['inside_diff']} -> fixed diff=0",
-                res["workers"], res["requested_points"], res["fixed"]["data"]["elapsed_sec"],
+                res["workers"], res["requested_points"] * 3, res["fixed"]["data"]["elapsed_sec"],
                 {"exact_match": res["fixed"]["exact_oracle_match"]},
             )
         elif kind == "test":
@@ -134,12 +160,28 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
             res["user"] = refreshed
         return res
 
+    def do_HEAD(self) -> None:  # noqa: N802
+        path = self.path.split("?", 1)[0]
+        if path in {"/login", "/register", "/auth"}:
+            self._serve_static("/", head_only=True)
+            return
+        if path.startswith("/api/"):
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            return
+        self._serve_static(path, head_only=True)
+
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
         try:
+            if path in {"/login", "/register", "/auth"}:
+                self._serve_static("/")
+                return
             if path == "/api/cluster/status":
-                probe = "probe=0" not in self.path
-                self._send_json(HTTPStatus.OK, jr.get_cluster_status(probe=probe))
+                user = self._current_user()
+                wants_probe = ("probe=0" not in self.path) and (user is not None)
+                self._send_json(HTTPStatus.OK, jr.get_cluster_status(probe=wants_probe))
                 return
             if path == "/api/plans":
                 self._send_json(HTTPStatus.OK, {"plans": list(auth.PLANS.values())})
@@ -167,32 +209,33 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
             # Auth endpoints
             if path == "/api/auth/register":
                 user, token = auth.register_user(
-                    body.get("name", ""), body.get("email", ""), body.get("password", ""), body.get("plan", "starter")
+                    body.get("name", ""), body.get("email", ""), body.get("password", "")
                 )
                 self._send_json(
-                    HTTPStatus.OK, {"user": user, "token": token},
-                    cookie_header=f"finora_session={token}; Path=/; HttpOnly; SameSite=Lax",
+                    HTTPStatus.OK, {"user": user},
+                    cookie_header=self._session_cookie(token),
                 )
                 return
             if path == "/api/auth/login":
-                user, token = auth.login_user(body.get("email", ""), body.get("password", ""))
+                client_ip = self.client_address[0] if self.client_address else "local"
+                user, token = auth.login_user(body.get("email", ""), body.get("password", ""), client_ip=client_ip)
                 self._send_json(
-                    HTTPStatus.OK, {"user": user, "token": token},
-                    cookie_header=f"finora_session={token}; Path=/; HttpOnly; SameSite=Lax",
+                    HTTPStatus.OK, {"user": user},
+                    cookie_header=self._session_cookie(token),
                 )
                 return
             if path == "/api/auth/demo":
                 user, token = auth.login_demo()
                 self._send_json(
-                    HTTPStatus.OK, {"user": user, "token": token},
-                    cookie_header=f"finora_session={token}; Path=/; HttpOnly; SameSite=Lax",
+                    HTTPStatus.OK, {"user": user},
+                    cookie_header=self._session_cookie(token),
                 )
                 return
             if path == "/api/auth/logout":
                 auth.logout_token(self._get_session_token() or "")
                 self._send_json(
                     HTTPStatus.OK, {"ok": True},
-                    cookie_header="finora_session=; Path=/; HttpOnly; Max-Age=0",
+                    cookie_header=self._session_cookie("", max_age=0),
                 )
                 return
 
@@ -207,7 +250,12 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/ask":
-                res = qa.handle_ask(body.get("question", ""), lang=body.get("lang", "en"), user=user)
+                res = qa.handle_ask(
+                    body.get("question", ""),
+                    lang=body.get("lang", "en"),
+                    user=user,
+                    action=body.get("action"),
+                )
                 self._send_json(HTTPStatus.OK, self._record_user_run(user, res))
                 return
 
@@ -231,7 +279,8 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 workers = int(body.get("workers", user["plan_info"]["max_workers"]))
                 options = int(body.get("options", min(25, user["plan_info"]["max_options"])))
                 paths_per_opt = int(body.get("paths_per_option", 1_000_000))
-                denied = auth.check_plan_limits(user, workers, paths_per_opt, options=options)
+                total_c = options * paths_per_opt * (2 if workers > 1 else 1)
+                denied = auth.check_plan_limits(user, workers, paths_per_opt, options=options, total_consumed=total_c)
                 if denied:
                     self._send_json(HTTPStatus.OK, denied)
                     return
@@ -248,7 +297,12 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 workers = int(body.get("workers", user["plan_info"]["max_workers"]))
                 points = int(body.get("points", min(20_000_000, user["plan_info"]["max_paths"])))
                 mode = body.get("mode", "mpi")
-                denied = auth.check_plan_limits(user, workers, points, engine=("ray" if mode in {"ray", "compare"} else "mpi"))
+                total_c = points * 3 if mode == "compare" else points
+                denied = auth.check_plan_limits(
+                    user, workers, points,
+                    engine=("ray" if mode in {"ray", "compare"} else "mpi"),
+                    total_consumed=total_c,
+                )
                 if denied:
                     self._send_json(HTTPStatus.OK, denied)
                     return
@@ -277,24 +331,40 @@ class FinoraWebHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/run/bug-lab":
+                workers = int(body.get("workers", 6))
+                points = int(body.get("points", 10_000_000))
+                denied = auth.check_plan_limits(user, workers, points, total_consumed=points * 3)
+                if denied:
+                    self._send_json(HTTPStatus.OK, denied)
+                    return
                 res = jr.run_bug_lab(
-                    points=body.get("points", 10_000_000),
-                    workers=body.get("workers", 6),
+                    points=points,
+                    workers=workers,
                     seed=body.get("seed", 42),
                 )
                 self._send_json(HTTPStatus.OK, self._record_user_run(user, res))
                 return
 
             if path == "/api/run/test":
-                res = jr.run_correctness_test(workers=body.get("workers", 6))
+                workers = int(body.get("workers", 6))
+                denied = auth.check_plan_limits(user, workers, 10_000_000, engine="ray")
+                if denied:
+                    self._send_json(HTTPStatus.OK, denied)
+                    return
+                res = jr.run_correctness_test(workers=workers)
                 self._send_json(HTTPStatus.OK, self._record_user_run(user, res))
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint {path}"})
-        except ValueError as exc:
+        except auth.RateLimitError as exc:
+            self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": str(exc)})
+        except PayloadTooLargeError as exc:
+            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": str(exc)})
+        except (ValueError, TypeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-        except Exception as exc:  # noqa: BLE001
-            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+        except Exception:  # noqa: BLE001
+            traceback.print_exc(file=sys.stderr)
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Internal server error."})
 
 
 class FinoraHTTPServer(ThreadingHTTPServer):

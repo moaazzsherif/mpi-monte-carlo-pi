@@ -75,7 +75,7 @@
               <li>Up to 5 options/portfolio</li>
               <li>50M monthly path quota</li>
             </ul>
-            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="starter">Start Free</button>
+            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="starter" data-i18n="startFreeBtn">Start Free</button>
           </div>
 
           <div class="glass-card plan-card popular">
@@ -90,7 +90,7 @@
               <li>25-Option Cut-Off Stress Test</li>
               <li>Black–Scholes 95% CI + JSON export</li>
             </ul>
-            <button class="primary-btn" type="button" data-open-auth="register" data-plan="pro">Get Pro Trader</button>
+            <button class="primary-btn" type="button" data-open-auth="register" data-plan="pro" data-i18n="getProBtn">Get Pro Trader</button>
           </div>
 
           <div class="glass-card plan-card">
@@ -105,7 +105,7 @@
               <li>Up to 100M paths & 100 options</li>
               <li>2B path quota & Priority Reduce</li>
             </ul>
-            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="enterprise">Choose Enterprise</button>
+            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="enterprise" data-i18n="getEntBtn">Choose Enterprise</button>
           </div>
         </div>
       </section>
@@ -133,7 +133,7 @@
           <button id="user-plan-btn" class="plan-pill" type="button" title="Switch or Upgrade Plan">
             <span id="user-plan-label">Pro Trader (6R)</span> ▾
           </button>
-          <button id="logout-btn" class="mini-btn" type="button">Sign Out</button>
+          <button id="logout-btn" class="mini-btn" type="button" data-i18n="signOutBtn">Sign Out</button>
         </div>
       </div>
 
@@ -150,7 +150,7 @@
               <button class="preset-btn" data-ask="Stock at 100 with 25% vol — odds above 115 in 1 year using 20M paths?">Stock Odds Above $115</button>
               <button class="preset-btn" data-ask="Price 20 options portfolio before market cut-off">Bank Cut-Off (20 Options)</button>
               <button class="preset-btn violet" data-ask="سهم سعره 100 وتقلبه 25%، إيه احتمال يعدي 115 بـ 20 مليون مسار؟">احتمال صعود السهم (عربي)</button>
-              <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks">Committee: Buggy vs Fixed</button>
+              <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks" data-action="bug_lab">Committee: Buggy vs Fixed</button>
             </div>
 
             <div id="chat-stream" class="chat-stream">
@@ -168,9 +168,9 @@
             <form id="ask-form" class="chat-composer">
               <div class="quick-chips">
                 <button type="button" class="chip" data-ask="Price call option S0=110 K=100 sigma=25% paths=20M">Option S0=110 K=100</button>
-                <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks">MPI vs Ray (20M)</button>
+                <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks" data-action="pi_compare">MPI vs Ray (20M)</button>
                 <button type="button" class="chip" data-ask="ليه الأداء بيوصل قمته عند 8 ranks ويقل عند 12؟">Why 12 Ranks Drops?</button>
-                <button type="button" class="chip" data-ask="Run correctness test across 6 nodes">Run Correctness Test</button>
+                <button type="button" class="chip" data-ask="Run correctness test across 6 nodes" data-action="test">Run Correctness Test</button>
               </div>
               <div class="composer-row">
                 <input id="ask-input" class="composer-input" type="text" autocomplete="off"
@@ -237,13 +237,13 @@
               <span class="card-badge">Plan-Enforced Ranks</span>
             </div>
             <div class="lab-body">
-              <div class="slider-row"><label for="fin-s0">Spot Price (S₀)</label><span id="val-s0">$100</span><input id="fin-s0" type="range" min="50" max="200" step="1" value="100" /></div>
-              <div class="slider-row"><label for="fin-k">Target / Strike (K)</label><span id="val-k">$105</span><input id="fin-k" type="range" min="50" max="200" step="1" value="105" /></div>
-              <div class="slider-row"><label for="fin-r">Risk-Free Rate (r)</label><span id="val-r">5.0%</span><input id="fin-r" type="range" min="0" max="15" step="0.5" value="5" /></div>
-              <div class="slider-row"><label for="fin-sigma">Volatility (σ)</label><span id="val-sigma">20%</span><input id="fin-sigma" type="range" min="5" max="60" step="1" value="20" /></div>
-              <div class="slider-row"><label for="fin-t">Horizon (T years)</label><span id="val-t">1.0y</span><input id="fin-t" type="range" min="0.2" max="3.0" step="0.2" value="1.0" /></div>
-              <div class="slider-row"><label for="fin-paths">Simulated Paths</label><span id="val-paths">20M</span><input id="fin-paths" type="range" min="1000000" max="100000000" step="1000000" value="20000000" /></div>
-              <div class="slider-row"><label for="fin-workers">Active Cluster Ranks</label><span id="val-workers">6</span><input id="fin-workers" type="range" min="1" max="12" step="1" value="6" /></div>
+              <div class="slider-row"><label for="fin-s0" data-i18n="s0Lbl">Spot Price (S₀)</label><span id="val-s0">$100</span><input id="fin-s0" type="range" min="50" max="200" step="1" value="100" /></div>
+              <div class="slider-row"><label for="fin-k" data-i18n="kLbl">Target / Strike (K)</label><span id="val-k">$105</span><input id="fin-k" type="range" min="50" max="200" step="1" value="105" /></div>
+              <div class="slider-row"><label for="fin-r" data-i18n="rLbl">Risk-Free Rate (r)</label><span id="val-r">5.0%</span><input id="fin-r" type="range" min="0" max="15" step="0.5" value="5" /></div>
+              <div class="slider-row"><label for="fin-sigma" data-i18n="sigLbl">Volatility (σ)</label><span id="val-sigma">20%</span><input id="fin-sigma" type="range" min="5" max="60" step="1" value="20" /></div>
+              <div class="slider-row"><label for="fin-t" data-i18n="tLbl">Horizon (T years)</label><span id="val-t">1.0y</span><input id="fin-t" type="range" min="0.2" max="3.0" step="0.2" value="1.0" /></div>
+              <div class="slider-row"><label for="fin-paths" data-i18n="pathsLbl">Simulated Paths</label><span id="val-paths">20M</span><input id="fin-paths" type="range" min="1000000" max="100000000" step="1000000" value="20000000" /></div>
+              <div class="slider-row"><label for="fin-workers" data-i18n="ranksLbl">Active Cluster Ranks</label><span id="val-workers">6</span><input id="fin-workers" type="range" min="1" max="12" step="1" value="6" /></div>
 
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
                 <div>
@@ -379,28 +379,26 @@
       <div id="auth-error" class="bug-panel hidden" style="padding:8px 10px;font-size:0.82rem;color:#fda4af;"></div>
       <form id="auth-form" style="display:flex;flex-direction:column;gap:11px;">
         <div id="auth-name-group" class="field-group hidden">
-          <label for="auth-name">Full Name</label>
+          <label for="auth-name" data-i18n="authNameLbl">Full Name</label>
           <input id="auth-name" class="composer-input" type="text" placeholder="Moaaz Sherif" />
         </div>
         <div class="field-group">
-          <label for="auth-email">Email</label>
+          <label for="auth-email" data-i18n="authEmailLbl">Email</label>
           <input id="auth-email" class="composer-input" type="email" required placeholder="trader@finora.ai" />
         </div>
         <div class="field-group">
-          <label for="auth-password">Password</label>
-          <input id="auth-password" class="composer-input" type="password" required placeholder="••••••" />
+          <label for="auth-password" data-i18n="authPassLbl">Password (8+ chars)</label>
+          <input id="auth-password" class="composer-input" type="password" minlength="8" required placeholder="••••••••" />
         </div>
         <div id="auth-plan-group" class="field-group hidden">
           <label for="auth-plan">Select Compute Plan</label>
           <select id="auth-plan" class="composer-input">
             <option value="starter">Starter ($0 — 1 Rank)</option>
-            <option value="pro" selected>Pro Trader ($49 — 6 Nodes)</option>
-            <option value="enterprise">Enterprise Desk ($299 — 12 Slots + Ray)</option>
           </select>
         </div>
         <button id="auth-submit-btn" class="primary-btn" type="submit">Sign In</button>
       </form>
-      <button class="secondary-btn" type="button" data-demo-login>1-Click Demo Login (demo@finora.ai)</button>
+      <button class="secondary-btn" type="button" data-demo-login data-i18n="demoLoginBtn">1-Click Demo Login (demo@finora.ai)</button>
       <button id="auth-mode-switch" class="mini-btn" type="button" style="text-align:center;">New to Finora? Create Account</button>
     </div>
   </div>

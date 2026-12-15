@@ -29,6 +29,21 @@
       benchHeader: "Measured 6-Node Scaling Benchmarks (1..12 Workers)",
       bugTitle: "Committee Proof: Before vs. After Bug Lab (Seed=42 vs SeedSequence)",
       bugRunBtn: "Run Side-by-Side Proof on 6 Nodes",
+      signOutBtn: "Sign Out",
+      startFreeBtn: "Start Free",
+      getProBtn: "Get Pro Trader",
+      getEntBtn: "Choose Enterprise",
+      authEmailLbl: "Email",
+      authPassLbl: "Password (8+ chars)",
+      authNameLbl: "Full Name",
+      demoLoginBtn: "1-Click Demo Login (demo@finora.ai)",
+      s0Lbl: "Spot Price (S₀)",
+      kLbl: "Target / Strike (K)",
+      rLbl: "Risk-Free Rate (r)",
+      sigLbl: "Volatility (σ)",
+      tLbl: "Horizon (T years)",
+      pathsLbl: "Simulated Paths",
+      ranksLbl: "Active Cluster Ranks",
     },
     ar: {
       brandName: "Finora",
@@ -55,6 +70,21 @@
       benchHeader: "نتائج الأداء الفعلية (1 إلى 12 Worker)",
       bugTitle: "إثبات المناقشة: قبل وبعد حل باج الـ Seed",
       bugRunBtn: "شغّل المقارنة الحيّة على 6 نودز",
+      signOutBtn: "تسجيل الخروج",
+      startFreeBtn: "ابدأ مجاناً",
+      getProBtn: "اختر الباقة الاحترافية",
+      getEntBtn: "اختر باقة المؤسسات",
+      authEmailLbl: "البريد الإلكتروني",
+      authPassLbl: "كلمة المرور (8 أحرف على الأقل)",
+      authNameLbl: "الاسم الكامل",
+      demoLoginBtn: "دخول تجريبي بضغطة واحدة (demo@finora.ai)",
+      s0Lbl: "سعر السهم الحالي (S₀)",
+      kLbl: "السعر المستهدف / Strike (K)",
+      rLbl: "معدل الفايدة (r)",
+      sigLbl: "التقلب السنوي (σ)",
+      tLbl: "المدة (سنوات T)",
+      pathsLbl: "عدد المسارات المحاكاة",
+      ranksLbl: "عدد الـ MPI Ranks النشطة",
     },
   };
 
@@ -141,15 +171,16 @@
     card.className = "msg assistant";
 
     if (data.kind === "upgrade_required") {
+      const upgBtn = data.suggested_plan
+        ? `<button class="primary-btn" style="padding:8px 14px;font-size:0.82rem;" onclick="window.FinoraAuth.switchPlan('${escapeHtml(data.suggested_plan)}')">Upgrade to ${escapeHtml(data.suggested_plan.toUpperCase())} Now</button>`
+        : `<span class="card-badge">Top Tier · Quota Resets Next Month</span>`;
       card.innerHTML = `
         <div class="upgrade-banner">
           <div>
             <strong style="color:#fbbf24;">Plan Limit Reached (${escapeHtml(data.current_plan.toUpperCase())})</strong>
             <div style="font-size:0.83rem;color:#fde68a;margin-top:3px;">${escapeHtml(data.message)}</div>
           </div>
-          <button class="primary-btn" style="padding:8px 14px;font-size:0.82rem;" onclick="window.FinoraAuth.switchPlan('${escapeHtml(data.suggested_plan)}')">
-            Upgrade to ${escapeHtml(data.suggested_plan.toUpperCase())} Now
-          </button>
+          ${upgBtn}
         </div>
       `;
     } else if (data.kind === "risk") {
@@ -186,7 +217,7 @@
         <div class="metric-grid">
           <div class="metric-box"><div class="metric-label">1 Rank (Single Node)</div><div class="metric-val rose">${Number(s.elapsed_sec).toFixed(3)}s (${Number(s.options_per_sec).toFixed(1)}/s)</div></div>
           <div class="metric-box"><div class="metric-label">Cluster (${data.workers} Ranks)</div><div class="metric-val teal">${Number(c.elapsed_sec).toFixed(3)}s (${Number(c.options_per_sec).toFixed(1)}/s)</div></div>
-          <div class="metric-box"><div class="metric-label">Cut-Off SLA Budget</div><div class="metric-val">${data.sla_sec}s</div></div>
+          <div class="metric-box"><div class="metric-label">Cut-Off SLA Budget</div><div class="metric-val">${Number(data.sla_sec).toFixed(2)}s</div></div>
           <div class="metric-box"><div class="metric-label">Cluster Speedup</div><div class="metric-val cyan">${data.speedup}x</div></div>
         </div>
         ${buildTraceDrawer(data)}
@@ -304,16 +335,16 @@
     if (btn) btn.disabled = busy;
   }
 
-  async function submitQuestion(text) {
+  async function submitQuestion(text, action) {
     const q = (text || "").trim();
-    if (!q || isBusy) return;
-    appendUserMsg(q);
+    if ((!q && !action) || isBusy) return;
+    appendUserMsg(q || action);
     setBusy(true);
     window.NetworkFX.triggerBurst("option", 2000);
     try {
       const data = await apiFetch("/api/ask", {
         method: "POST",
-        body: JSON.stringify({ question: q, lang: curLang }),
+        body: JSON.stringify({ question: q, lang: curLang, action: action || null }),
       });
       renderResult(data);
     } catch (err) {
@@ -372,7 +403,8 @@
       });
       if (res.user && window.FinoraAuth) window.FinoraAuth.updateUser(res.user);
       if (res.kind === "upgrade_required") {
-        box.innerHTML = `<div class="upgrade-banner"><span>${escapeHtml(res.message)}</span><button class="primary-btn" style="padding:6px 12px;" onclick="window.FinoraAuth.switchPlan('${res.suggested_plan}')">Upgrade</button></div>`;
+        const upg = res.suggested_plan ? `<button class="primary-btn" style="padding:6px 12px;" onclick="window.FinoraAuth.switchPlan('${res.suggested_plan}')">Upgrade</button>` : "";
+        box.innerHTML = `<div class="upgrade-banner"><span>${escapeHtml(res.message)}</span>${upg}</div>`;
         return;
       }
       const o = res.result;
@@ -416,7 +448,8 @@
       });
       if (res.user && window.FinoraAuth) window.FinoraAuth.updateUser(res.user);
       if (res.kind === "upgrade_required") {
-        box.innerHTML = `<div class="upgrade-banner"><span>${escapeHtml(res.message)}</span><button class="primary-btn" style="padding:6px 12px;" onclick="window.FinoraAuth.switchPlan('${res.suggested_plan}')">Upgrade</button></div>`;
+        const upg = res.suggested_plan ? `<button class="primary-btn" style="padding:6px 12px;" onclick="window.FinoraAuth.switchPlan('${res.suggested_plan}')">Upgrade</button>` : "";
+        box.innerHTML = `<div class="upgrade-banner"><span>${escapeHtml(res.message)}</span>${upg}</div>`;
         return;
       }
       const s = res.single;
@@ -467,6 +500,12 @@
         method: "POST",
         body: JSON.stringify({ points: pts, workers, seed: 42 }),
       });
+      if (res.user && window.FinoraAuth) window.FinoraAuth.updateUser(res.user);
+      if (res.kind === "upgrade_required") {
+        const upg = res.suggested_plan ? `<button class="primary-btn" style="padding:6px 12px;" onclick="window.FinoraAuth.switchPlan('${res.suggested_plan}')">Upgrade</button>` : "";
+        out.innerHTML = `<div class="upgrade-banner"><span>${escapeHtml(res.message)}</span>${upg}</div>`;
+        return;
+      }
       window.ClusterTopology.animateRun(res.rank_map, 3200);
       window.ClusterLabs.drawDartboard(1800);
       window.ClusterLabs.drawConvergenceChart();
@@ -552,10 +591,15 @@
       const pill = document.getElementById("cluster-pill");
       const label = document.getElementById("cluster-pill-text");
       if (pill && label) {
-        pill.classList.toggle("degraded", !status.healthy);
-        label.textContent = status.healthy
-          ? `${status.online_count}/${status.node_count} Nodes Online (${status.total_slots} Slots)`
-          : `Cluster Degraded (${status.online_count}/${status.node_count})`;
+        if (!status.probed) {
+          pill.classList.remove("degraded");
+          label.textContent = `${status.node_count} Nodes Ready (${status.total_slots} Slots)`;
+        } else {
+          pill.classList.toggle("degraded", !status.healthy);
+          label.textContent = status.healthy
+            ? `${status.online_count}/${status.node_count} Nodes Online (${status.total_slots} Slots)`
+            : `Cluster Degraded (${status.online_count}/${status.node_count})`;
+        }
       }
     } catch {
       const pill = document.getElementById("cluster-pill");
@@ -571,9 +615,15 @@
 
   window.onFinoraAuthReady = function () {
     loadHistory();
+    refreshStatus();
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    setInterval(() => {
+      if (window.FinoraAuth && window.FinoraAuth.getUser()) {
+        refreshStatus();
+      }
+    }, 45000);
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => window.switchFinoraTab(btn.getAttribute("data-tab")));
     });
@@ -591,7 +641,7 @@
     });
 
     document.querySelectorAll("[data-ask]").forEach((el) => {
-      el.addEventListener("click", () => submitQuestion(el.getAttribute("data-ask")));
+      el.addEventListener("click", () => submitQuestion(el.getAttribute("data-ask"), el.getAttribute("data-action")));
     });
 
     ["fin-s0", "fin-k", "fin-r", "fin-sigma", "fin-t", "fin-paths", "fin-workers"].forEach((id) => {

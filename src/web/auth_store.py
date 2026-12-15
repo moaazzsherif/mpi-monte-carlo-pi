@@ -1,7 +1,8 @@
-"""SQLite persistence for Finora SaaS users, session tokens, subscription plans, and run history."""
+"""SQLite persistence for Finora SaaS users, hashed session tokens, monthly quota, and run history."""
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sqlite3
 import threading
@@ -12,6 +13,10 @@ from typing import Any
 DATA_DIR = Path(__file__).resolve().parent / "data"
 DB_PATH = DATA_DIR / "finora.db"
 _DB_LOCK = threading.Lock()
+_FAILED_LOGINS: dict[str, list[float]] = {}
+
+MAX_LOGIN_FAILURES = 5
+LOGIN_WINDOW_SEC = 300
 
 PLANS: dict[str, dict[str, Any]] = {
     "starter": {
@@ -56,6 +61,14 @@ PLANS: dict[str, dict[str, Any]] = {
 }
 
 
+class RateLimitError(Exception):
+    """Raised when too many failed login attempts occur within the lockout window."""
+
+
+def _current_month() -> str:
+    return time.strftime("%Y-%m")
+
+
 def _conn() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(str(DB_PATH), check_same_thread=False)
@@ -78,8 +91,16 @@ def _verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest, expected)
 
 
+def _hash_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
 def init_db() -> None:
-    """Create tables and ensure demo account exists."""
+    """Create tables, migrate legacy columns safely, and ensure demo user exists."""
+    demo_email = os.environ.get("FINORA_DEMO_EMAIL", "demo@finora.ai")
+    demo_pass = os.environ.get("FINORA_DEMO_PASS") or secrets.token_urlsafe(18)
+    cur_month = _current_month()
+
     with _DB_LOCK:
         c = _conn()
         try:
@@ -92,6 +113,7 @@ def init_db() -> None:
                     password_hash TEXT NOT NULL,
                     plan TEXT NOT NULL DEFAULT 'starter',
                     paths_used INTEGER NOT NULL DEFAULT 0,
+                    quota_month TEXT NOT NULL DEFAULT '',
                     created_at INTEGER NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS sessions (
@@ -114,15 +136,31 @@ def init_db() -> None:
                 );
                 """
             )
-            row = c.execute("SELECT id FROM users WHERE email = ?", ("demo@finora.ai",)).fetchone()
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(users)").fetchall()}
+            if "quota_month" not in cols:
+                c.execute("ALTER TABLE users ADD COLUMN quota_month TEXT NOT NULL DEFAULT ''")
+            c.execute("UPDATE users SET quota_month = ? WHERE quota_month = ''", (cur_month,))
+
+            row = c.execute("SELECT id FROM users WHERE email = ?", (demo_email,)).fetchone()
             if not row:
                 c.execute(
-                    "INSERT INTO users (name, email, password_hash, plan, paths_used, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    ("Demo Quant Desk", "demo@finora.ai", _hash_password("finora2026"), "pro", 0, int(time.time())),
+                    "INSERT INTO users (name, email, password_hash, plan, paths_used, quota_month, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    ("Demo Quant Desk", demo_email, _hash_password(demo_pass), "pro", 0, cur_month, int(time.time())),
                 )
             c.commit()
         finally:
             c.close()
+
+
+def _sync_monthly_quota(c: sqlite3.Connection, row: sqlite3.Row) -> sqlite3.Row:
+    """Reset monthly path usage cleanly when the calendar month rolls over."""
+    cur_month = _current_month()
+    if row["quota_month"] != cur_month:
+        c.execute("UPDATE users SET paths_used = 0, quota_month = ? WHERE id = ?", (cur_month, row["id"]))
+        c.commit()
+        return c.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+    return row
 
 
 def _public_user(row: sqlite3.Row) -> dict[str, Any]:
@@ -136,25 +174,32 @@ def _public_user(row: sqlite3.Row) -> dict[str, Any]:
         "plan_info": plan,
         "paths_used": int(row["paths_used"]),
         "paths_quota": int(plan["monthly_paths_quota"]),
+        "quota_month": row["quota_month"] or _current_month(),
     }
 
 
 def _create_session(c: sqlite3.Connection, user_id: int) -> str:
-    token = secrets.token_urlsafe(32)
-    expires = int(time.time()) + 7 * 86400
-    c.execute("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", (token, user_id, expires))
-    return token
+    now = int(time.time())
+    c.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+    raw_token = secrets.token_urlsafe(32)
+    expires = now + 7 * 86400
+    c.execute(
+        "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",
+        (_hash_token(raw_token), user_id, expires),
+    )
+    return raw_token
 
 
-def register_user(name: str, email: str, password: str, plan: str = "starter") -> tuple[dict[str, Any], str]:
+def register_user(name: str, email: str, password: str) -> tuple[dict[str, Any], str]:
+    """Create a standard Starter account (8+ char password enforced)."""
     clean_name = (name or "").strip()[:80] or "Finora Trader"
     clean_email = (email or "").strip().lower()
     if "@" not in clean_email or len(clean_email) < 5:
         raise ValueError("Please enter a valid email address.")
-    if len(password or "") < 4:
-        raise ValueError("Password must be at least 4 characters.")
-    plan_id = plan if plan in PLANS else "starter"
+    if len(password or "") < 8:
+        raise ValueError("Password must be at least 8 characters.")
 
+    cur_month = _current_month()
     with _DB_LOCK:
         c = _conn()
         try:
@@ -162,8 +207,9 @@ def register_user(name: str, email: str, password: str, plan: str = "starter") -
             if exists:
                 raise ValueError("An account with this email already exists.")
             cur = c.execute(
-                "INSERT INTO users (name, email, password_hash, plan, paths_used, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (clean_name, clean_email, _hash_password(password), plan_id, 0, int(time.time())),
+                "INSERT INTO users (name, email, password_hash, plan, paths_used, quota_month, created_at) "
+                "VALUES (?, ?, ?, 'starter', 0, ?, ?)",
+                (clean_name, clean_email, _hash_password(password), cur_month, int(time.time())),
             )
             uid = cur.lastrowid
             token = _create_session(c, uid)
@@ -174,14 +220,28 @@ def register_user(name: str, email: str, password: str, plan: str = "starter") -
             c.close()
 
 
-def login_user(email: str, password: str) -> tuple[dict[str, Any], str]:
+def _check_rate_limit(key: str) -> None:
+    now = time.time()
+    attempts = [ts for ts in _FAILED_LOGINS.get(key, []) if now - ts < LOGIN_WINDOW_SEC]
+    _FAILED_LOGINS[key] = attempts
+    if len(attempts) >= MAX_LOGIN_FAILURES:
+        raise RateLimitError("Too many failed login attempts. Please wait a few minutes and try again.")
+
+
+def login_user(email: str, password: str, client_ip: str = "local") -> tuple[dict[str, Any], str]:
     clean_email = (email or "").strip().lower()
+    rl_key = f"{client_ip}:{clean_email}"
+    _check_rate_limit(rl_key)
+
     with _DB_LOCK:
         c = _conn()
         try:
             row = c.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
             if not row or not _verify_password(password or "", row["password_hash"]):
+                _FAILED_LOGINS.setdefault(rl_key, []).append(time.time())
                 raise ValueError("Invalid email or password.")
+            _FAILED_LOGINS.pop(rl_key, None)
+            row = _sync_monthly_quota(c, row)
             token = _create_session(c, row["id"])
             c.commit()
             return _public_user(row), token
@@ -190,12 +250,14 @@ def login_user(email: str, password: str) -> tuple[dict[str, Any], str]:
 
 
 def login_demo() -> tuple[dict[str, Any], str]:
+    demo_email = os.environ.get("FINORA_DEMO_EMAIL", "demo@finora.ai")
     with _DB_LOCK:
         c = _conn()
         try:
-            row = c.execute("SELECT * FROM users WHERE email = ?", ("demo@finora.ai",)).fetchone()
+            row = c.execute("SELECT * FROM users WHERE email = ?", (demo_email,)).fetchone()
             if not row:
                 raise RuntimeError("Demo user not initialized.")
+            row = _sync_monthly_quota(c, row)
             token = _create_session(c, row["id"])
             c.commit()
             return _public_user(row), token
@@ -203,34 +265,41 @@ def login_demo() -> tuple[dict[str, Any], str]:
             c.close()
 
 
-def logout_token(token: str) -> None:
-    if not token:
+def logout_token(raw_token: str) -> None:
+    if not raw_token:
         return
+    hashed = _hash_token(raw_token)
     with _DB_LOCK:
         c = _conn()
         try:
-            c.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            c.execute("DELETE FROM sessions WHERE token = ? OR token = ?", (hashed, raw_token))
             c.commit()
         finally:
             c.close()
 
 
-def get_user_by_token(token: str | None) -> dict[str, Any] | None:
-    if not token:
+def get_user_by_token(raw_token: str | None) -> dict[str, Any] | None:
+    if not raw_token:
         return None
     now = int(time.time())
+    hashed = _hash_token(raw_token)
     with _DB_LOCK:
         c = _conn()
         try:
+            c.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
             row = c.execute(
                 """
                 SELECT u.* FROM users u
                 JOIN sessions s ON s.user_id = u.id
-                WHERE s.token = ? AND s.expires_at > ?
+                WHERE (s.token = ? OR s.token = ?) AND s.expires_at > ?
                 """,
-                (token, now),
+                (hashed, raw_token, now),
             ).fetchone()
-            return _public_user(row) if row else None
+            if not row:
+                c.commit()
+                return None
+            row = _sync_monthly_quota(c, row)
+            return _public_user(row)
         finally:
             c.close()
 
@@ -244,6 +313,7 @@ def set_user_plan(user_id: int, plan_id: str) -> dict[str, Any]:
             c.execute("UPDATE users SET plan = ? WHERE id = ?", (plan_id, user_id))
             c.commit()
             row = c.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            row = _sync_monthly_quota(c, row)
             return _public_user(row)
         finally:
             c.close()
@@ -255,9 +325,11 @@ def check_plan_limits(
     paths: int,
     options: int = 1,
     engine: str = "mpi",
+    total_consumed: int | None = None,
 ) -> dict[str, Any] | None:
-    """Return an upgrade-prompt dict if requested workload exceeds active plan limits."""
+    """Enforce per-run caps & monthly quota; never suggest upgrading if already on top plan."""
     plan = PLANS.get(user["plan"], PLANS["starter"])
+    needed = int(total_consumed) if total_consumed is not None else int(paths * options)
     reasons: list[str] = []
     if workers > plan["max_workers"]:
         reasons.append(f"Requested {workers} MPI ranks, but {plan['name']} caps at {plan['max_workers']} rank(s).")
@@ -266,13 +338,23 @@ def check_plan_limits(
     if options > plan["max_options"]:
         reasons.append(f"Requested {options} options, but {plan['name']} caps at {plan['max_options']} options.")
     if engine == "ray" and not plan["ray_enabled"]:
-        reasons.append(f"Ray multi-worker engine requires Enterprise Desk plan.")
-    if user["paths_used"] + (paths * options) > plan["monthly_paths_quota"]:
+        reasons.append("Ray multi-worker engine requires Enterprise Desk plan.")
+    if user["paths_used"] + needed > plan["monthly_paths_quota"]:
         reasons.append(f"Monthly path quota reached for {plan['name']}.")
 
     if not reasons:
         return None
-    suggested = "pro" if workers <= 6 and paths <= 20_000_000 and options <= 25 and engine != "ray" else "enterprise"
+
+    tier_order = ["starter", "pro", "enterprise"]
+    cur_idx = tier_order.index(plan["id"])
+    suggested = None
+    if cur_idx < len(tier_order) - 1:
+        needed_tier = "pro" if workers <= 6 and paths <= 20_000_000 and options <= 25 and engine != "ray" else "enterprise"
+        if tier_order.index(needed_tier) > cur_idx:
+            suggested = needed_tier
+        else:
+            suggested = tier_order[cur_idx + 1]
+
     return {
         "kind": "upgrade_required",
         "current_plan": plan["id"],
@@ -291,9 +373,13 @@ def record_run(
     elapsed_sec: float,
     payload: dict[str, Any],
 ) -> None:
+    cur_month = _current_month()
     with _DB_LOCK:
         c = _conn()
         try:
+            row = c.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row:
+                _sync_monthly_quota(c, row)
             c.execute(
                 """
                 INSERT INTO runs (user_id, kind, summary, workers, paths_consumed, elapsed_sec, payload_json, created_at)
@@ -301,7 +387,10 @@ def record_run(
                 """,
                 (user_id, kind, summary, int(workers), int(paths_consumed), float(elapsed_sec), json.dumps(payload), int(time.time())),
             )
-            c.execute("UPDATE users SET paths_used = paths_used + ? WHERE id = ?", (int(paths_consumed), user_id))
+            c.execute(
+                "UPDATE users SET paths_used = paths_used + ?, quota_month = ? WHERE id = ?",
+                (int(paths_consumed), cur_month, user_id),
+            )
             c.commit()
         finally:
             c.close()

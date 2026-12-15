@@ -147,36 +147,78 @@ def _knowledge_answer(question: str, lang: str) -> dict[str, Any] | None:
     return None
 
 
-def handle_ask(question: str, lang: str = "en", user: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Route a natural-language Finora question to grounded Q&A or cluster execution."""
+def handle_ask(
+    question: str,
+    lang: str = "en",
+    user: dict[str, Any] | None = None,
+    action: str | None = None,
+) -> dict[str, Any]:
+    """Route a natural-language Finora question (or explicit preset action) to Q&A or cluster execution."""
     q = (question or "").strip()
-    if not q:
+    if not q and not action:
         return {"kind": "error", "message": "Please enter a question or scenario."}
+
+    plan_info = auth.PLANS.get(user["plan"], auth.PLANS["starter"]) if user else auth.PLANS["pro"]
+    explicit_workers = _extract_workers(q, default=plan_info["max_workers"])
+    default_paths = min(plan_info["max_paths"], 20_000_000)
+
+    # Explicit preset actions bypass fragile keyword guessing
+    if action == "test":
+        if user:
+            denied = auth.check_plan_limits(user, min(explicit_workers, 6), 10_000_000, engine="ray")
+            if denied:
+                return denied
+        return jr.run_correctness_test(workers=min(explicit_workers, 6))
+
+    if action == "bug_lab":
+        pts = _extract_scaled_number(q, ["points", "نقطة"], default=10_000_000) or 10_000_000
+        wrk = max(2, min(explicit_workers, 6)) if not user else explicit_workers
+        if user:
+            denied = auth.check_plan_limits(user, wrk, pts, total_consumed=pts * 3)
+            if denied:
+                return denied
+        return jr.run_bug_lab(points=pts, workers=max(2, wrk), seed=42)
+
+    if action == "pi_compare":
+        pts = _extract_scaled_number(q, ["points", "point", "نقطة"], default=default_paths) or default_paths
+        if user:
+            denied = auth.check_plan_limits(user, explicit_workers, pts, engine="ray", total_consumed=pts * 3)
+            if denied:
+                return denied
+        return jr.run_pi(mode="compare", points=pts, workers=explicit_workers)
 
     kb = _knowledge_answer(q, lang)
     if kb is not None:
         return kb
 
     lower = q.lower()
-    plan_info = auth.PLANS.get(user["plan"], auth.PLANS["starter"]) if user else auth.PLANS["pro"]
-    explicit_workers = _extract_workers(q, default=plan_info["max_workers"])
-    default_paths = min(plan_info["max_paths"], 20_000_000)
 
     # 1. Correctness test (check before generic 'nodes' health!)
     if _has_any(lower, ["correctness", "test", "oracle", "اختبار", "تطابق", "تست"]):
-        return jr.run_correctness_test(workers=min(explicit_workers, 6))
+        wrk = min(explicit_workers, 6) if not user else explicit_workers
+        if user:
+            denied = auth.check_plan_limits(user, wrk, 10_000_000, engine="ray")
+            if denied:
+                return denied
+        return jr.run_correctness_test(workers=min(wrk, 6))
 
     # 2. Bug Lab
     if _has_any(lower, ["bug", "buggy", "seed=42", "duplicate", "باج", "مكرر"]):
         pts = _extract_scaled_number(q, ["points", "نقطة"], default=10_000_000) or 10_000_000
-        return jr.run_bug_lab(points=pts, workers=max(2, min(explicit_workers, 6)), seed=42)
+        wrk = max(2, min(explicit_workers, 6)) if not user else explicit_workers
+        if user:
+            denied = auth.check_plan_limits(user, wrk, pts, total_consumed=pts * 3)
+            if denied:
+                return denied
+        return jr.run_bug_lab(points=pts, workers=max(2, wrk), seed=42)
 
     # 3. Bank Portfolio Market Cut-Off stress test
     if _has_any(lower, ["cut-off", "cutoff", "portfolio", "bank", "محفظة", "بنك", "إغلاق", "ميعاد"]):
         n_opts = _extract_scaled_number(q, ["options", "option", "اوبشن", "عقود"], default=min(25, plan_info["max_options"])) or 25
         p_per_opt = _extract_scaled_number(q, ["paths", "مسار"], default=1_000_000) or 1_000_000
         if user:
-            denied = auth.check_plan_limits(user, explicit_workers, p_per_opt, options=n_opts)
+            total_c = n_opts * p_per_opt * (2 if explicit_workers > 1 else 1)
+            denied = auth.check_plan_limits(user, explicit_workers, p_per_opt, options=n_opts, total_consumed=total_c)
             if denied:
                 return denied
         return jr.run_cutoff_sim(options=n_opts, paths_per_option=p_per_opt, cluster_workers=explicit_workers)
@@ -186,7 +228,8 @@ def handle_ask(question: str, lang: str = "en", user: dict[str, Any] | None = No
         pts = _extract_scaled_number(q, ["points", "point", "نقطة"], default=default_paths) or default_paths
         mode = "compare" if _has_any(lower, ["compare", "vs", "all", "قارن"]) else ("ray" if ("ray" in lower or "راي" in lower) else "mpi")
         if user:
-            denied = auth.check_plan_limits(user, explicit_workers, pts, engine=("ray" if mode in {"ray", "compare"} else "mpi"))
+            total_c = pts * 3 if mode == "compare" else pts
+            denied = auth.check_plan_limits(user, explicit_workers, pts, engine=("ray" if mode in {"ray", "compare"} else "mpi"), total_consumed=total_c)
             if denied:
                 return denied
         return jr.run_pi(mode=mode, points=pts, workers=explicit_workers)

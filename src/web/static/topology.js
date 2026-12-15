@@ -57,17 +57,18 @@
       const info = nodesState[pos.name] || { online: true, slots: 2 };
       const ranks = ranksByHost[pos.name] || [];
       const active = ranks.length > 0;
-      const online = info.online !== false;
+      const online = info.online;
+      const statusColor = online === false ? "#f43f5e" : online === true ? "#10b981" : "#38bdf8";
 
       const fill = active ? "rgba(15, 38, 56, 0.96)" : "rgba(10, 18, 36, 0.9)";
-      const stroke = !online ? "#f43f5e" : active ? pos.color : "rgba(148, 163, 184, 0.35)";
+      const stroke = online === false ? "#f43f5e" : active ? pos.color : "rgba(148, 163, 184, 0.35)";
       const glowAttr = active ? `filter="url(#nodeGlow)"` : "";
       const rankLabel = ranks.length ? `Ranks: ${ranks.join(", ")}` : `slots=${info.slots || 2}`;
 
       nodesSvg += `
         <g transform="translate(${pos.x - 66}, ${pos.y - 38})" ${glowAttr}>
           <rect width="132" height="76" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.2 : 1.3}" />
-          <circle cx="116" cy="15" r="4.5" fill="${online ? "#10b981" : "#f43f5e"}" class="${online ? "node-glow-pulse" : ""}" />
+          <circle cx="116" cy="15" r="4.5" fill="${statusColor}" class="${online !== false ? "node-glow-pulse" : ""}" />
           <text x="14" y="21" fill="#f8fafc" font-size="13" font-weight="700" font-family="ui-monospace, monospace">${pos.name}</text>
           <text x="14" y="39" fill="#94a3b8" font-size="10.5" font-family="system-ui, sans-serif">${i === 0 ? "Head / Rank 0" : "Worker Node"}</text>
           <text x="14" y="59" fill="${active ? "#5eead4" : "#64748b"}" font-size="10.5" font-weight="600" font-family="ui-monospace, monospace">${rankLabel}</text>
@@ -94,12 +95,14 @@
       const info = nodesState[pos.name] || { online: true, slots: 2 };
       const ranks = ranksByHost[pos.name] || [];
       const active = ranks.length > 0;
-      const online = info.online !== false;
+      const online = info.online;
+      const pillLabel = online === false ? "DOWN" : online === true ? "UP" : "READY";
+      const pillColor = online === false ? "#fda4af" : online === true ? "#6ee7b7" : "#67e8f9";
       return `
         <div class="node-pill ${active ? "active-rank" : ""}">
           <div class="node-pill-top">
             <span>${pos.name}</span>
-            <span style="color:${online ? "#6ee7b7" : "#fda4af"}">${online ? "UP" : "DOWN"}</span>
+            <span style="color:${pillColor}">${pillLabel}</span>
           </div>
           <div class="node-pill-sub">${ranks.length ? `R[${ranks.join(",")}]` : `${info.slots || 2} slots · ${idx === 0 ? "Head" : "Worker"}`}</div>
         </div>

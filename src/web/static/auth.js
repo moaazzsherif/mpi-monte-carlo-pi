@@ -85,11 +85,10 @@
     errBox.classList.add("hidden");
     if (modalMode === "register") {
       nameGroup.classList.remove("hidden");
-      planGroup.classList.remove("hidden");
-      title.textContent = "Create Finora Account";
-      submitBtn.textContent = "Create Account & Launch";
+      planGroup.classList.add("hidden");
+      title.textContent = "Create Free Starter Account";
+      submitBtn.textContent = "Create Account (Starter)";
       switchBtn.textContent = "Already have an account? Sign In";
-      if (preselectPlan) document.getElementById("auth-plan").value = preselectPlan;
     } else {
       nameGroup.classList.add("hidden");
       planGroup.classList.add("hidden");
@@ -153,6 +152,7 @@
       updateWorkspaceUserUI(res.user);
       window.NetworkFX.triggerBurst("mpi", 2400);
     } catch (err) {
+      openAuthModal("login");
       const errBox = document.getElementById("auth-error");
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
@@ -165,12 +165,19 @@
   }
 
   async function bootstrap() {
+    const path = window.location.pathname;
     try {
       const me = await apiJson("/api/auth/me");
       allPlans = me.plans || [];
       updateWorkspaceUserUI(me.authenticated ? me.user : null);
+      if (!me.authenticated && (path === "/login" || path === "/auth" || path === "/register")) {
+        openAuthModal(path === "/register" ? "register" : "login");
+      }
     } catch {
       updateWorkspaceUserUI(null);
+      if (path === "/login" || path === "/auth" || path === "/register") {
+        openAuthModal(path === "/register" ? "register" : "login");
+      }
     }
   }
 
@@ -178,6 +185,20 @@
     document.getElementById("auth-close-btn").addEventListener("click", closeAuthModal);
     document.getElementById("plan-close-btn").addEventListener("click", () => {
       document.getElementById("plan-modal").classList.add("hidden");
+    });
+
+    // Close modals on Escape key or backdrop click
+    document.getElementById("auth-modal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) closeAuthModal();
+    });
+    document.getElementById("plan-modal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAuthModal();
+        document.getElementById("plan-modal").classList.add("hidden");
+      }
     });
 
     document.getElementById("auth-mode-switch").addEventListener("click", () => {
@@ -191,10 +212,9 @@
       const email = document.getElementById("auth-email").value;
       const password = document.getElementById("auth-password").value;
       const name = document.getElementById("auth-name").value;
-      const plan = document.getElementById("auth-plan").value;
       try {
         const endpoint = modalMode === "register" ? "/api/auth/register" : "/api/auth/login";
-        const body = modalMode === "register" ? { name, email, password, plan } : { email, password };
+        const body = modalMode === "register" ? { name, email, password } : { email, password };
         const res = await apiJson(endpoint, { method: "POST", body: JSON.stringify(body) });
         closeAuthModal();
         updateWorkspaceUserUI(res.user);

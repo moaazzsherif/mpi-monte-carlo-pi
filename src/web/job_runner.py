@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT / "src" / "serial"))
 import option_common as oc  # noqa: E402
 
 _JOB_LOCK = threading.Lock()
+_STATUS_LOCK = threading.Lock()
+_STATUS_CACHE: dict[str, Any] = {"ts": 0.0, "online_hosts": set(), "probe_error": None}
+STATUS_CACHE_TTL_SEC = 30.0
 
 CLUSTER_NODES = ["node0", "node1", "node2", "node3", "node4", "node5"]
 
@@ -119,29 +122,43 @@ def _read_csv_rows(path: Path) -> list[dict[str, Any]]:
         return list(csv.DictReader(f))
 
 
-def get_cluster_status(probe: bool = True) -> dict[str, Any]:
-    """Return cluster topology, live MPI reachability across nodes, and saved benchmarks."""
+def get_cluster_status(probe: bool = True, force_refresh: bool = False) -> dict[str, Any]:
+    """Return cluster topology, cached 30s MPI reachability across nodes, and saved benchmarks."""
     hostfile_entries = _parse_hostfile()
     total_slots = sum(e["slots"] for e in hostfile_entries)
     online_hosts: set[str] = set()
     probe_error = None
+    probed = False
+    cached = False
     probe_cmd = f"mpirun --hostfile src/distributed/hostfile -n {len(hostfile_entries)} --map-by node hostname"
 
-    if probe:
-        try:
-            res = _exec_cmd(
-                [
-                    "mpirun", "--hostfile", "src/distributed/hostfile",
-                    "-n", str(len(hostfile_entries)), "--map-by", "node", "hostname",
-                ],
-                timeout=15,
-            )
-            if res["returncode"] == 0:
-                online_hosts = {line.strip() for line in res["stdout"].splitlines() if line.strip()}
-            else:
-                probe_error = res["stderr"].strip() or "mpirun probe failed"
-        except Exception as exc:  # noqa: BLE001
-            probe_error = str(exc)
+    with _STATUS_LOCK:
+        now = time.time()
+        cache_valid = (now - float(_STATUS_CACHE["ts"])) < STATUS_CACHE_TTL_SEC and _STATUS_CACHE["ts"] > 0
+        if cache_valid and not force_refresh:
+            online_hosts = set(_STATUS_CACHE["online_hosts"])
+            probe_error = _STATUS_CACHE["probe_error"]
+            probed = True
+            cached = True
+        elif probe:
+            probed = True
+            try:
+                res = _exec_cmd(
+                    [
+                        "mpirun", "--hostfile", "src/distributed/hostfile",
+                        "-n", str(len(hostfile_entries)), "--map-by", "node", "hostname",
+                    ],
+                    timeout=15,
+                )
+                if res["returncode"] == 0:
+                    online_hosts = {line.strip() for line in res["stdout"].splitlines() if line.strip()}
+                else:
+                    probe_error = res["stderr"].strip() or "mpirun probe failed"
+            except Exception as exc:  # noqa: BLE001
+                probe_error = str(exc)
+            _STATUS_CACHE["ts"] = time.time()
+            _STATUS_CACHE["online_hosts"] = set(online_hosts)
+            _STATUS_CACHE["probe_error"] = probe_error
 
     nodes = []
     for idx, entry in enumerate(hostfile_entries):
@@ -150,7 +167,7 @@ def get_cluster_status(probe: bool = True) -> dict[str, Any]:
             "name": host,
             "role": "Head / Master" if idx == 0 else "Worker",
             "slots": entry["slots"],
-            "online": (host in online_hosts) if probe else True,
+            "online": (host in online_hosts) if probed else None,
         })
 
     return {
@@ -158,8 +175,10 @@ def get_cluster_status(probe: bool = True) -> dict[str, Any]:
         "network": "clusternet",
         "node_count": len(nodes),
         "total_slots": total_slots,
-        "online_count": len(online_hosts) if probe else len(nodes),
-        "healthy": (len(online_hosts) == len(nodes)) if probe else True,
+        "probed": probed,
+        "cached": cached,
+        "online_count": len(online_hosts) if probed else None,
+        "healthy": (len(online_hosts) == len(nodes)) if probed else None,
         "probe_cmd": probe_cmd,
         "probe_error": probe_error,
         "nodes": nodes,
