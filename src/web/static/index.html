@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SCx61 — Ask the 6-Node Cluster Console</title>
+  <title>Finora — Distributed Risk & Option Pricing SaaS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2314b8a6'/></svg>" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -16,16 +17,10 @@
       <div class="brand">
         <div class="brand-orb"></div>
         <div>
-          <div class="brand-title" data-i18n="brandTitle">SCx61 Ask-the-Cluster Console</div>
-          <div class="brand-sub" data-i18n="brandSub">6-Node Docker MPI + Ray Cluster · Applied Finance & Monte Carlo Pi</div>
+          <div class="brand-title" data-i18n="brandName">Finora</div>
+          <div class="brand-sub" data-i18n="brandSub">Distributed Risk & Option Valuation SaaS · 6-Node Cluster</div>
         </div>
       </div>
-
-      <nav class="nav-tabs" aria-label="Primary Views">
-        <button class="tab-btn active" data-tab="ask" data-i18n="tabAsk">Ask Cluster</button>
-        <button class="tab-btn" data-tab="bug-lab" data-i18n="tabBug">Bug Lab (1/√N)</button>
-        <button class="tab-btn" data-tab="finance" data-i18n="tabFinance">Finance Terminal</button>
-      </nav>
 
       <div class="topbar-controls">
         <div id="cluster-pill" class="status-pill">
@@ -36,215 +31,395 @@
       </div>
     </header>
 
-    <!-- TAB 1: ASK THE CLUSTER -->
-    <section id="panel-ask" class="view-panel active">
-      <div class="console-grid">
-        <!-- Left: Conversational Cluster Execution & Q&A -->
-        <div id="ask-card" class="glass-card">
-          <div class="card-header">
-            <div class="card-title" data-i18n="askHeader">Ask the 6-Node Cluster (Live Compute & Project Q&A)</div>
-            <span class="card-badge">--map-by node · live</span>
-          </div>
-
-          <!-- 1-Click Defense Presets -->
-          <div class="defense-bar">
-            <button class="preset-btn" data-ask="Run correctness test across 6 nodes" data-i18n="p1">Oracle Proof (6 Nodes)</button>
-            <button class="preset-btn" data-ask="Price call option S0=100 K=105 r=5% sigma=20% T=1 paths=20M on 6 ranks" data-i18n="p2">Finance 20M vs BS</button>
-            <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks" data-i18n="p3">Buggy vs Fixed Seed</button>
-            <button class="preset-btn violet" data-ask="Why does speedup peak at 8 ranks and drop at 12 ranks?" data-i18n="p4">Why 12 Ranks Drops?</button>
-          </div>
-
-          <!-- Chat Messages -->
-          <div id="chat-stream" class="chat-stream">
-            <div class="msg assistant">
-              <div class="msg-head">
-                <strong>Cluster Orchestrator Ready (node0 → node5)</strong>
-                <span class="msg-tag tag-pass">6 NODES · 12 SLOTS</span>
-              </div>
-              <div style="font-size:0.88rem;color:#cbd5e1;">
-                Ask me in <b>English or Arabic</b> to execute real MPI / Ray / Black–Scholes workloads across the 6-node Docker cluster, or ask technical questions about our architecture, `SeedSequence`, and benchmarks.
-              </div>
-            </div>
-          </div>
-
-          <!-- Composer -->
-          <form id="ask-form" class="chat-composer">
-            <div class="quick-chips">
-              <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks">MPI vs Ray (20M)</button>
-              <button type="button" class="chip" data-ask="احسب باي بـ 50 مليون نقطة على 6 نودز MPI">احسب π بـ 50M نقطة</button>
-              <button type="button" class="chip" data-ask="ليه استخدمنا SeedSequence بدل seed=42؟">ليه SeedSequence؟</button>
-              <button type="button" class="chip" data-ask="Check live cluster node health">Check Nodes</button>
-              <button type="button" class="chip" data-ask="مين عمل إيه في التيم؟">توزيع التيم</button>
-            </div>
-            <div class="composer-row">
-              <input id="ask-input" class="composer-input" type="text" autocomplete="off"
-                placeholder="Ask anything (e.g. 'Calculate Pi with 50M points on 6 MPI ranks' or 'Price call option S0=110 K=100')..." />
-              <button id="ask-send-btn" class="primary-btn" type="submit" data-i18n="sendBtn">Run / Ask</button>
-            </div>
-          </form>
+    <!-- LANDING PAGE (Shown Before Login) -->
+    <main id="landing-view" style="display:flex;flex-direction:column;gap:20px;">
+      <section class="glass-card landing-hero">
+        <div class="hero-eyebrow" data-i18n="heroEyebrow">Powered by 6-Node Distributed MPI & Ray Engine</div>
+        <h1 class="hero-h1" data-i18n="heroH1">Price Option Portfolios & Simulate Stock Risk Before Market Close.</h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          Banks lose money when pricing misses the market cut-off, and investors guess blind without risk simulation. Finora distributes 20M+ scenarios across 6 compute nodes in milliseconds.
+        </p>
+        <div class="hero-cta-row">
+          <button class="primary-btn" type="button" data-demo-login data-i18n="heroDemoBtn">Launch 1-Click Demo Workspace</button>
+          <button class="secondary-btn" type="button" data-open-auth="login" data-i18n="heroSignInBtn">Sign In / Create Account</button>
         </div>
 
-        <!-- Right: Live Topology + Benchmarks -->
-        <div style="display:flex;flex-direction:column;gap:16px;">
-          <div class="glass-card">
-            <div class="card-header">
-              <div class="card-title" data-i18n="topoHeader">Live 6-Node Cluster Topology</div>
-              <span class="card-badge">Open MPI 4.1.4</span>
-            </div>
-            <div class="topology-wrap">
-              <svg id="topo-svg" class="topo-svg" viewBox="0 0 510 296" xmlns="http://www.w3.org/2000/svg"></svg>
-              <div id="node-pills" class="node-card-mini-grid"></div>
-            </div>
+        <div class="hero-stats">
+          <div class="metric-box">
+            <div class="metric-label">Cluster Speedup</div>
+            <div class="metric-val teal">3.96x Faster</div>
           </div>
-
-          <div class="glass-card">
-            <div class="card-header">
-              <div class="card-title" data-i18n="benchHeader">Measured 6-Node Benchmarks (1..12 Workers)</div>
-              <span class="card-badge">10^8 pts · median</span>
-            </div>
-            <div style="padding:10px 16px 14px;overflow-x:auto;">
-              <table class="data-table">
-                <thead><tr><th>Framework</th><th>Workers</th><th>Median</th><th>Speedup</th><th>Eff.</th></tr></thead>
-                <tbody id="bench-pi-body"></tbody>
-              </table>
-            </div>
+          <div class="metric-box">
+            <div class="metric-label">Bank Throughput</div>
+            <div class="metric-val cyan">97.7 opts/sec</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Pricing Proof</div>
+            <div class="metric-val violet">Inside 95% CI</div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- TAB 2: BUG LAB -->
-    <section id="panel-bug-lab" class="view-panel">
-      <div class="glass-card">
-        <div class="card-header">
-          <div class="card-title" data-i18n="bugTitle">Before vs. After Bug Lab (Seed=42 vs SeedSequence)</div>
-          <span class="card-badge">docs/FAILURE_LOG.md</span>
+      <section style="display:flex;flex-direction:column;gap:12px;">
+        <h2 style="font-size:1.1rem;text-align:center;color:#e2e8f0;" data-i18n="pricingTitle">Compute Plans Backed by Real Cluster Nodes</h2>
+        <div class="pricing-grid">
+          <div class="glass-card plan-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>Starter</strong>
+              <span class="card-badge">1 Node · 1 Rank</span>
+            </div>
+            <div class="plan-price">$0<span>/mo</span></div>
+            <ul class="plan-features">
+              <li>1 MPI Rank (Single-core baseline)</li>
+              <li>Up to 5M Monte Carlo paths/run</li>
+              <li>Up to 5 options/portfolio</li>
+              <li>50M monthly path quota</li>
+            </ul>
+            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="starter">Start Free</button>
+          </div>
+
+          <div class="glass-card plan-card popular">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>Pro Trader</strong>
+              <span class="card-badge" style="color:#5eead4;border-color:rgba(45,212,191,0.5);">MOST POPULAR · 6 Nodes</span>
+            </div>
+            <div class="plan-price">$49<span>/mo</span></div>
+            <ul class="plan-features">
+              <li>6 MPI Ranks across node0..node5</li>
+              <li>Up to 20M paths/run + VaR 95%</li>
+              <li>25-Option Cut-Off Stress Test</li>
+              <li>Black–Scholes 95% CI + JSON export</li>
+            </ul>
+            <button class="primary-btn" type="button" data-open-auth="register" data-plan="pro">Get Pro Trader</button>
+          </div>
+
+          <div class="glass-card plan-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>Enterprise Desk</strong>
+              <span class="card-badge" style="color:#c4b5fd;border-color:rgba(139,92,246,0.45);">12 Slots + Ray</span>
+            </div>
+            <div class="plan-price">$299<span>/mo</span></div>
+            <ul class="plan-features">
+              <li>Full 6-Node Cluster (12 MPI slots)</li>
+              <li>MPI + Ray multi-worker engines</li>
+              <li>Up to 100M paths & 100 options</li>
+              <li>2B path quota & Priority Reduce</li>
+            </ul>
+            <button class="secondary-btn" type="button" data-open-auth="register" data-plan="enterprise">Choose Enterprise</button>
+          </div>
         </div>
-        <div class="lab-body">
-          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
-              <label style="font-size:0.84rem;color:var(--text-secondary);">
-                Points:
-                <select id="bug-points" class="composer-input" style="padding:6px 10px;width:auto;">
-                  <option value="5000000">5,000,000</option>
-                  <option value="10000000" selected>10,000,000</option>
-                  <option value="50000000">50,000,000</option>
-                </select>
-              </label>
-              <label style="font-size:0.84rem;color:var(--text-secondary);">
-                MPI Ranks:
-                <select id="bug-workers" class="composer-input" style="padding:6px 10px;width:auto;">
-                  <option value="4">4 Ranks</option>
-                  <option value="6" selected>6 Ranks (1/node)</option>
-                  <option value="12">12 Ranks (all slots)</option>
-                </select>
-              </label>
-            </div>
-            <button id="bug-run-btn" class="primary-btn" type="button" data-i18n="bugRunBtn">Run Side-by-Side Proof on 6 Nodes</button>
-          </div>
+      </section>
+    </main>
 
-          <div id="bug-lab-result">
-            <div style="font-size:0.86rem;color:var(--text-secondary);">Click <b>Run Side-by-Side Proof</b> to execute <code>pi_mpi_buggy.py</code> and <code>pi_mpi.py</code> live with <code>--tag-output</code>.</div>
-          </div>
+    <!-- LOGGED-IN SAAS WORKSPACE -->
+    <main id="workspace-view" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- Workspace Nav & Plan Strip -->
+      <div class="glass-card" style="padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <nav class="nav-tabs" aria-label="Workspace Tabs">
+          <button class="tab-btn active" data-tab="advisor" data-i18n="tabAdvisor">Ask Advisor</button>
+          <button class="tab-btn" data-tab="desk" data-i18n="tabDesk">Cut-Off & Risk Desk</button>
+          <button class="tab-btn" data-tab="history" data-i18n="tabHistory">Usage & History</button>
+          <button class="tab-btn" data-tab="engine" data-i18n="tabEngine">Engine & Proof</button>
+        </nav>
 
-          <div class="lab-grid">
-            <div class="canvas-box">
-              <canvas id="dartboard-canvas" width="520" height="320"></canvas>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+          <div style="min-width:210px;">
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:0.72rem;color:var(--text-secondary);margin-bottom:3px;">
+              <span id="user-name-label">Demo Quant Desk</span>
+              <span id="quota-text">0 / 300M paths</span>
             </div>
-            <div class="canvas-box">
-              <canvas id="convergence-canvas" width="520" height="320"></canvas>
-            </div>
+            <div class="quota-track"><div id="quota-fill" class="quota-fill" style="width:0%;"></div></div>
           </div>
+          <button id="user-plan-btn" class="plan-pill" type="button" title="Switch or Upgrade Plan">
+            <span id="user-plan-label">Pro Trader (6R)</span> ▾
+          </button>
+          <button id="logout-btn" class="mini-btn" type="button">Sign Out</button>
         </div>
       </div>
-    </section>
 
-    <!-- TAB 3: FINANCE TERMINAL -->
-    <section id="panel-finance" class="view-panel">
-      <div class="lab-grid">
-        <div class="glass-card">
-          <div class="card-header">
-            <div class="card-title" data-i18n="finTitle">Applied Finance — European Call Option Pricer</div>
-            <span class="card-badge">GBM vs Black–Scholes</span>
-          </div>
-          <div class="lab-body">
-            <div class="slider-row">
-              <label for="fin-s0">Spot Price (S₀)</label><span id="val-s0">100</span>
-              <input id="fin-s0" type="range" min="50" max="200" step="1" value="100" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-k">Strike Price (K)</label><span id="val-k">105</span>
-              <input id="fin-k" type="range" min="50" max="200" step="1" value="105" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-r">Risk-Free Rate (r)</label><span id="val-r">5.0%</span>
-              <input id="fin-r" type="range" min="0" max="15" step="0.5" value="5" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-sigma">Volatility (σ)</label><span id="val-sigma">20%</span>
-              <input id="fin-sigma" type="range" min="5" max="60" step="1" value="20" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-t">Maturity (T years)</label><span id="val-t">1.0y</span>
-              <input id="fin-t" type="range" min="0.2" max="3.0" step="0.2" value="1.0" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-paths">Monte Carlo Paths</label><span id="val-paths">20M</span>
-              <input id="fin-paths" type="range" min="5000000" max="40000000" step="5000000" value="20000000" />
-            </div>
-            <div class="slider-row">
-              <label for="fin-workers">MPI Ranks (node0..node5)</label><span id="val-workers">6</span>
-              <input id="fin-workers" type="range" min="1" max="12" step="1" value="6" />
+      <!-- TAB 1: ASK ADVISOR -->
+      <section id="panel-advisor" class="view-panel active">
+        <div class="console-grid">
+          <div id="ask-card" class="glass-card">
+            <div class="card-header">
+              <div class="card-title" data-i18n="askHeader">Finora Investment & Risk Advisor (Ask in EN / AR)</div>
+              <span class="card-badge">6-Node GBM + VaR 95%</span>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;">
-              <div>
-                <div class="metric-label">Analytical Black–Scholes Preview</div>
-                <div id="fin-bs-preview" class="metric-val teal" style="font-size:1.28rem;">8.021352</div>
+            <div class="defense-bar">
+              <button class="preset-btn" data-ask="Stock at 100 with 25% vol — odds above 115 in 1 year using 10M paths?">Stock Odds Above $115</button>
+              <button class="preset-btn" data-ask="Price 20 options portfolio before market cut-off">Bank Cut-Off (20 Options)</button>
+              <button class="preset-btn violet" data-ask="سهم سعره 100 وتقلبه 25%، إيه احتمال يعدي 115؟">احتمال صعود السهم (عربي)</button>
+              <button class="preset-btn rose" data-ask="Show buggy seed=42 vs fixed SeedSequence on 10M points with 6 ranks">Committee: Buggy vs Fixed</button>
+            </div>
+
+            <div id="chat-stream" class="chat-stream">
+              <div class="msg assistant">
+                <div class="msg-head">
+                  <strong>Finora Advisor Ready</strong>
+                  <span class="msg-tag tag-pass">CLUSTER LINKED</span>
+                </div>
+                <div style="font-size:0.88rem;color:#cbd5e1;">
+                  Ask any investment, stock probability, option valuation, or bank cut-off question in <b>English or Arabic</b>. Finora runs millions of distributed Monte Carlo scenarios on our 6-node cluster and answers with Risk (`VaR 95%`), Profit Probability, and Fair Price.
+                </div>
               </div>
-              <button id="fin-run-btn" class="primary-btn" type="button" data-i18n="finRunBtn">Price Live on MPI Cluster</button>
             </div>
 
-            <div id="fin-live-out"></div>
+            <form id="ask-form" class="chat-composer">
+              <div class="quick-chips">
+                <button type="button" class="chip" data-ask="Price call option S0=110 K=100 sigma=25% paths=20M">Option S0=110 K=100</button>
+                <button type="button" class="chip" data-ask="Compare Serial vs MPI vs Ray on 20M points using 6 ranks">MPI vs Ray (20M)</button>
+                <button type="button" class="chip" data-ask="ليه الأداء بيوصل قمته عند 8 ranks ويقل عند 12؟">Why 12 Ranks Drops?</button>
+                <button type="button" class="chip" data-ask="Run correctness test across 6 nodes">Run Correctness Test</button>
+              </div>
+              <div class="composer-row">
+                <input id="ask-input" class="composer-input" type="text" autocomplete="off"
+                  placeholder="Ask about a stock or portfolio (e.g. 'Stock at 100 with 25% vol — odds above 115?' or 'Price 25 options before cut-off')..." />
+                <button id="ask-send-btn" class="primary-btn" type="submit" data-i18n="sendBtn">Analyze</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right Quick Visuals -->
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title">Empirical Terminal Distribution & VaR 95%</div>
+                <span class="card-badge">MPI.Reduce Histogram</span>
+              </div>
+              <div class="lab-body">
+                <div class="canvas-box">
+                  <canvas id="hist-canvas" width="520" height="235"></canvas>
+                </div>
+                <div class="canvas-box">
+                  <canvas id="ci-canvas" width="520" height="120"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title" data-i18n="cutoffTitle">Bank Market Cut-Off Stress Test (1 Rank vs Cluster)</div>
+                <span class="card-badge">SLA Proof</span>
+              </div>
+              <div class="lab-body">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+                  <label style="font-size:0.82rem;color:var(--text-secondary);">
+                    Portfolio:
+                    <select id="cutoff-opts" class="composer-input" style="padding:5px 8px;width:auto;">
+                      <option value="10">10 Options</option>
+                      <option value="20" selected>20 Options</option>
+                      <option value="25">25 Options</option>
+                      <option value="50">50 Options (Enterprise)</option>
+                    </select>
+                  </label>
+                  <label style="font-size:0.82rem;color:var(--text-secondary);">
+                    SLA (s):
+                    <input id="cutoff-sla" class="composer-input" type="number" step="0.05" value="0.35" style="padding:5px 8px;width:74px;" />
+                  </label>
+                  <button id="cutoff-btn" class="primary-btn" type="button" data-i18n="cutoffBtn">Simulate Market Close</button>
+                </div>
+                <div id="cutoff-out" style="font-size:0.82rem;color:var(--text-secondary);">
+                  Click <b>Simulate Market Close</b> to benchmark 1 Node vs your Plan's MPI Cluster live.
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div style="display:flex;flex-direction:column;gap:16px;">
+      <!-- TAB 2: CUT-OFF & RISK DESK -->
+      <section id="panel-desk" class="view-panel">
+        <div class="lab-grid">
           <div class="glass-card">
             <div class="card-header">
-              <div class="card-title">95% Confidence Interval & GBM Paths</div>
-              <span class="card-badge">Owen Ch. 2 Proof</span>
+              <div class="card-title" data-i18n="finTitle">Stock Risk & Option Parameters</div>
+              <span class="card-badge">Plan-Enforced Ranks</span>
             </div>
             <div class="lab-body">
-              <div class="canvas-box">
-                <canvas id="ci-canvas" width="520" height="125"></canvas>
+              <div class="slider-row"><label for="fin-s0">Spot Price (S₀)</label><span id="val-s0">$100</span><input id="fin-s0" type="range" min="50" max="200" step="1" value="100" /></div>
+              <div class="slider-row"><label for="fin-k">Target / Strike (K)</label><span id="val-k">$105</span><input id="fin-k" type="range" min="50" max="200" step="1" value="105" /></div>
+              <div class="slider-row"><label for="fin-r">Risk-Free Rate (r)</label><span id="val-r">5.0%</span><input id="fin-r" type="range" min="0" max="15" step="0.5" value="5" /></div>
+              <div class="slider-row"><label for="fin-sigma">Volatility (σ)</label><span id="val-sigma">20%</span><input id="fin-sigma" type="range" min="5" max="60" step="1" value="20" /></div>
+              <div class="slider-row"><label for="fin-t">Horizon (T years)</label><span id="val-t">1.0y</span><input id="fin-t" type="range" min="0.2" max="3.0" step="0.2" value="1.0" /></div>
+              <div class="slider-row"><label for="fin-paths">Simulated Paths</label><span id="val-paths">20M</span><input id="fin-paths" type="range" min="1000000" max="100000000" step="1000000" value="20000000" /></div>
+              <div class="slider-row"><label for="fin-workers">Active Cluster Ranks</label><span id="val-workers">6</span><input id="fin-workers" type="range" min="1" max="12" step="1" value="6" /></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div>
+                  <div class="metric-label">Black–Scholes Fair Value</div>
+                  <div id="fin-bs-preview" class="metric-val teal" style="font-size:1.25rem;">$8.021364</div>
+                </div>
+                <button id="fin-run-btn" class="primary-btn" type="button" data-i18n="finRunBtn">Run 20M-Path Risk Simulation</button>
               </div>
-              <div class="canvas-box">
-                <canvas id="gbm-canvas" width="520" height="230"></canvas>
+              <div id="fin-live-out"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title">GBM Stock Price Trajectories</div>
+                <span class="card-badge">Stochastic Paths</span>
+              </div>
+              <div class="lab-body">
+                <div class="canvas-box"><canvas id="gbm-canvas" width="520" height="250"></canvas></div>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title">Measured Bank Throughput Scaling (50 Options × 1M)</div>
+                <span class="card-badge">1..12 ranks</span>
+              </div>
+              <div style="padding:10px 16px 14px;overflow-x:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Ranks</th><th>Median</th><th>Options/s</th><th>Speedup</th><th>Eff.</th></tr></thead>
+                  <tbody id="bench-opt-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: USAGE & HISTORY -->
+      <section id="panel-history" class="view-panel">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title" data-i18n="histTitle">Account Usage Quota & Saved Simulation Runs</div>
+            <button class="mini-btn" type="button" onclick="window.FinoraAuth.openPlanModal()">Manage / Upgrade Plan</button>
+          </div>
+          <div style="padding:14px 18px;overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>Time</th><th>Type</th><th>Summary</th><th>Ranks</th><th>Duration</th></tr></thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ENGINE & PROOF (Committee Mode) -->
+      <section id="panel-engine" class="view-panel">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="console-grid">
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title" data-i18n="topoHeader">Live 6-Node Cluster Topology (node0..node5)</div>
+                <span class="card-badge">Open MPI 4.1.4</span>
+              </div>
+              <div class="topology-wrap">
+                <svg id="topo-svg" class="topo-svg" viewBox="0 0 510 296" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div id="node-pills" class="node-card-mini-grid"></div>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-header">
+                <div class="card-title" data-i18n="benchHeader">Measured 6-Node Scaling Benchmarks (1..12 Workers)</div>
+                <span class="card-badge">10^8 pts · median</span>
+              </div>
+              <div style="padding:10px 16px 14px;overflow-x:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Framework</th><th>Workers</th><th>Median</th><th>Speedup</th><th>Eff.</th></tr></thead>
+                  <tbody id="bench-pi-body"></tbody>
+                </table>
               </div>
             </div>
           </div>
 
           <div class="glass-card">
             <div class="card-header">
-              <div class="card-title" data-i18n="finBenchTitle">Portfolio Throughput Scaling (50 Options × 1M Paths)</div>
-              <span class="card-badge">1..12 ranks</span>
+              <div class="card-title" data-i18n="bugTitle">Committee Proof: Before vs. After Bug Lab (Seed=42 vs SeedSequence)</div>
+              <span class="card-badge">docs/FAILURE_LOG.md</span>
             </div>
-            <div style="padding:10px 16px 14px;overflow-x:auto;">
-              <table class="data-table">
-                <thead><tr><th>Ranks</th><th>Median</th><th>Options/sec</th><th>Speedup</th><th>Eff.</th></tr></thead>
-                <tbody id="bench-opt-body"></tbody>
-              </table>
+            <div class="lab-body">
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+                <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+                  <label style="font-size:0.84rem;color:var(--text-secondary);">
+                    Points:
+                    <select id="bug-points" class="composer-input" style="padding:6px 10px;width:auto;">
+                      <option value="5000000">5,000,000</option>
+                      <option value="10000000" selected>10,000,000</option>
+                      <option value="50000000">50,000,000</option>
+                    </select>
+                  </label>
+                  <label style="font-size:0.84rem;color:var(--text-secondary);">
+                    MPI Ranks:
+                    <select id="bug-workers" class="composer-input" style="padding:6px 10px;width:auto;">
+                      <option value="4">4 Ranks</option>
+                      <option value="6" selected>6 Ranks (1/node)</option>
+                      <option value="12">12 Ranks (all slots)</option>
+                    </select>
+                  </label>
+                </div>
+                <button id="bug-run-btn" class="primary-btn" type="button" data-i18n="bugRunBtn">Run Side-by-Side Proof on 6 Nodes</button>
+              </div>
+              <div id="bug-lab-result">
+                <div style="font-size:0.86rem;color:var(--text-secondary);">Click <b>Run Side-by-Side Proof</b> to reproduce the duplicate-seed bug and verify <code>SeedSequence</code> live.</div>
+              </div>
+              <div class="lab-grid">
+                <div class="canvas-box"><canvas id="dartboard-canvas" width="520" height="300"></canvas></div>
+                <div class="canvas-box"><canvas id="convergence-canvas" width="520" height="300"></canvas></div>
+              </div>
             </div>
           </div>
         </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="auth-modal-title" style="font-size:1.12rem;">Sign In to Finora</h3>
+        <button id="auth-close-btn" class="mini-btn" type="button">✕</button>
       </div>
-    </section>
+      <div id="auth-error" class="bug-panel hidden" style="padding:8px 10px;font-size:0.82rem;color:#fda4af;"></div>
+      <form id="auth-form" style="display:flex;flex-direction:column;gap:11px;">
+        <div id="auth-name-group" class="field-group hidden">
+          <label for="auth-name">Full Name</label>
+          <input id="auth-name" class="composer-input" type="text" placeholder="Moaaz Sherif" />
+        </div>
+        <div class="field-group">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" class="composer-input" type="email" required placeholder="trader@finora.ai" />
+        </div>
+        <div class="field-group">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" class="composer-input" type="password" required placeholder="••••••" />
+        </div>
+        <div id="auth-plan-group" class="field-group hidden">
+          <label for="auth-plan">Select Compute Plan</label>
+          <select id="auth-plan" class="composer-input">
+            <option value="starter">Starter ($0 — 1 Rank)</option>
+            <option value="pro" selected>Pro Trader ($49 — 6 Nodes)</option>
+            <option value="enterprise">Enterprise Desk ($299 — 12 Slots + Ray)</option>
+          </select>
+        </div>
+        <button id="auth-submit-btn" class="primary-btn" type="submit">Sign In</button>
+      </form>
+      <button class="secondary-btn" type="button" data-demo-login>1-Click Demo Login (demo@finora.ai)</button>
+      <button id="auth-mode-switch" class="mini-btn" type="button" style="text-align:center;">New to Finora? Create Account</button>
+    </div>
+  </div>
+
+  <!-- PLAN UPGRADE / SWITCH MODAL -->
+  <div id="plan-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:740px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:1.12rem;">Switch or Upgrade Finora Compute Plan</h3>
+        <button id="plan-close-btn" class="mini-btn" type="button">✕</button>
+      </div>
+      <div id="plan-modal-cards" class="pricing-grid"></div>
+    </div>
   </div>
 
   <script src="/network-bg.js"></script>
   <script src="/topology.js"></script>
   <script src="/labs.js"></script>
+  <script src="/auth.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

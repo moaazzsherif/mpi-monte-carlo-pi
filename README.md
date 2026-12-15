@@ -19,8 +19,8 @@
 ## 2. Demo
 
 - **Demo Video (3–5 min):** [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1ZRXKLgXlLvEV3RNmDbsVrAXJmclJ8IYf/view)
-- **Interactive Web Console (Local):** [Launch at http://localhost:18080](http://localhost:18080) *(start cluster first via `bash run.sh up && bash run.sh web`)*
-- **Interactive Web Console (Cloud / 1-Click):** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/moaazzsherif/mpi-monte-carlo-pi?quickstart=1) *(then run `docker compose up -d --wait && bash run.sh web` and open forwarded port `18080`)*
+- **Interactive Finora SaaS Console (Local):** [Launch at http://localhost:18080](http://localhost:18080) *(start cluster first via `bash run.sh up && bash run.sh web`)*
+- **Interactive Finora SaaS Console (Cloud / 1-Click):** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/moaazzsherif/mpi-monte-carlo-pi?quickstart=1) *(then run `docker compose up -d --wait && bash run.sh web` and open forwarded port `18080`)*
 - **LinkedIn Post:** *(Link to be added by Sat 26/12/2026)*
 
 ![Cloud Benchmark Execution](docs/screenshots/03_codespaces_benchmark_results.png)
@@ -159,8 +159,11 @@ To solve a real banking cut-off problem (pricing thousands of options daily), we
 ### Our Extension 2 — MPI vs. Ray on $\pi$ Estimation
 We also implemented the exact same 100M-point $\pi$ workload in **Ray** (`src/distributed/pi_ray.py`). Across `6` to `8` workers, MPI (`0.4804s`/`3.69x` at `n=6`, peaking at `0.4472s`/`3.96x` at `n=8`) consistently outperformed Ray (`0.5669s`/`3.12x` at `n=6`, `0.5553s`/`3.19x` at `n=8`) because MPI uses direct C-level collective `Reduce` across pre-spawned ranks, whereas Ray incurs Python task-scheduling and Plasma object-store overhead.
 
-### Our Extension 3 — Interactive "Ask-the-Cluster" Web Console (`src/web/`)
-A zero-dependency Python + Canvas/SVG engineering console (`bash run.sh web` → `http://localhost:18080`) featuring a live 60fps animated network mesh, natural-language EN/AR Q&A wired directly to real `mpirun`/`ray` jobs, a 6-node (`node0..node5`) live topology visualizer, a side-by-side Bug Lab (`pi_mpi_buggy.py` vs. `pi_mpi.py`), and an interactive Black–Scholes Option Pricer.
+### Our Extension 3 — **Finora** Distributed Risk & Option Valuation SaaS (`src/web/`)
+A full-featured, zero-dependency SaaS web platform (`bash run.sh web` → `http://localhost:18080`) solving real-world bank market cut-off deadlines and retail stock risk simulation on top of our 6-node cluster:
+- **Auth & Cluster-Backed Plans (`src/web/auth_store.py`):** SQLite-persisted accounts (`Starter`: `1` rank, `Pro`: `6` nodes, `Enterprise`: `12` slots + Ray), 1-click Demo login (`demo@finora.ai`), live plan switching, and run history/quota tracking.
+- **Distributed Risk MPI Engine (`src/web/risk_mpi.py`):** Computes Option Fair Price (`95% CI` vs. Black–Scholes), profit probability `P(S_T >= target)`, empirical `VaR 95%` risk floor, and a 40-bin `MPI.Reduce` terminal price histogram across `node0..node5`.
+- **Bank Cut-Off Stress Test & Committee Mode:** Live `1 Rank` vs. `6–12 Ranks` market-close SLA comparison, bilingual EN/AR Advisor chat, 60fps animated network backdrop, live 6-node topology SVG, and side-by-side Bug Lab (`pi_mpi_buggy.py` vs. `pi_mpi.py`).
 
 - **Limitations:** On a single Docker host, adding containers (`node0..node5`) exposes `12` MPI slots but shares physical CPU cores—so $\pi$ efficiency drops from `94.2%` (`n=2`) to `32.3%` (`n=12`), and Option throughput peaks at `~97.7 options/sec` (`n=6..8`) before dropping to `72.98 options/sec` at `n=12` due to CPU contention and 50 consecutive `MPI.Reduce` barriers.
 - **Next Steps:** Batch multiple options per `Reduce` call (vectorized 2D reduction) and deploy across separate physical Cloud VMs to scale beyond 4–6 cores.

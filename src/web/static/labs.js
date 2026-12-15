@@ -277,11 +277,95 @@
     ctx.fillText(`Strike K=${K}`, w - 102, Math.max(36, yK - 6));
   }
 
+  function drawDistributionHistogram(bins, S0, targetPx, var95Price) {
+    const canvas = document.getElementById("hist-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!bins || !bins.length) return;
+    const pad = { l: 36, r: 16, t: 30, b: 30 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+
+    const maxCnt = Math.max(...bins.map((b) => b.count), 1);
+    const minP = bins[0].lo;
+    const maxP = bins[bins.length - 1].hi;
+    const bw = pw / bins.length;
+
+    bins.forEach((b, i) => {
+      const mid = 0.5 * (b.lo + b.hi);
+      const bh = (b.count / maxCnt) * ph;
+      const x = pad.l + i * bw;
+      const y = h - pad.b - bh;
+
+      if (mid <= var95Price) {
+        ctx.fillStyle = "rgba(244, 63, 94, 0.78)"; // VaR 95% tail risk
+      } else if (mid >= targetPx) {
+        ctx.fillStyle = "rgba(20, 184, 166, 0.82)"; // Profit / Target region
+      } else {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+      }
+      ctx.fillRect(x + 0.5, y, Math.max(1, bw - 1.5), bh);
+    });
+
+    const xOf = (px) => pad.l + ((px - minP) / Math.max(1e-6, maxP - minP)) * pw;
+
+    // Draw Target / Strike line
+    if (targetPx >= minP && targetPx <= maxP) {
+      const xt = xOf(targetPx);
+      ctx.strokeStyle = "#2dd4bf";
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xt, pad.t);
+      ctx.lineTo(xt, h - pad.b);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#5eead4";
+      ctx.font = "600 10.5px ui-monospace, monospace";
+      ctx.fillText(`Target=${targetPx.toFixed(0)}`, Math.min(w - 86, Math.max(pad.l, xt + 4)), pad.t + 12);
+    }
+
+    // Draw VaR 95% line
+    if (var95Price >= minP && var95Price <= maxP) {
+      const xv = xOf(var95Price);
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xv, pad.t);
+      ctx.lineTo(xv, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = "#fda4af";
+      ctx.font = "600 10.5px ui-monospace, monospace";
+      ctx.fillText(`VaR95=${var95Price.toFixed(1)}`, Math.max(pad.l, xv - 38), pad.t + 26);
+    }
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 11.5px ui-monospace, monospace";
+    ctx.fillText("Terminal Price Distribution (20M-Path Empirical Histogram)", pad.l, 18);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(`$${minP.toFixed(0)}`, pad.l, h - 10);
+    ctx.fillText(`Spot $${S0}`, Math.max(pad.l + 40, xOf(S0) - 22), h - 10);
+    ctx.fillText(`$${maxP.toFixed(0)}`, w - 48, h - 10);
+  }
+
   function init() {
     drawDartboard(1600);
     drawConvergenceChart();
     drawCIGauge(8.021352, 8.024409, 8.018625, 8.030193, true);
     drawGBMPaths(100, 105, 0.05, 0.20, 1.0);
+    // Initial sample histogram bell curve preview
+    const demoBins = Array.from({ length: 40 }, (_, i) => {
+      const lo = 55 + i * 2.5;
+      const mid = lo + 1.25;
+      const z = (Math.log(mid / 100) - 0.03) / 0.2;
+      const cnt = Math.round(1000 * Math.exp(-0.5 * z * z));
+      return { lo, hi: lo + 2.5, count: cnt };
+    });
+    drawDistributionHistogram(demoBins, 100, 105, 75.5);
   }
 
   window.ClusterLabs = {
@@ -290,6 +374,7 @@
     drawConvergenceChart,
     drawCIGauge,
     drawGBMPaths,
+    drawDistributionHistogram,
     init,
   };
 })();

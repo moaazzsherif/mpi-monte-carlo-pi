@@ -428,6 +428,140 @@ def run_correctness_test(workers: int = 6) -> dict[str, Any]:
     }
 
 
+def run_risk_advisor(
+    S0: float = 100.0,
+    K: float = 105.0,
+    r: float = 0.05,
+    sigma: float = 0.20,
+    T: float = 1.0,
+    target: float | None = None,
+    paths: int = 20_000_000,
+    workers: int = 6,
+    seed: int = 42,
+    block_size: int = 250_000,
+) -> dict[str, Any]:
+    """Run distributed stock risk + option valuation via risk_mpi.py across MPI ranks."""
+    s0 = _clamp_float(S0, 100.0, 1.0, 10_000.0)
+    k = _clamp_float(K, 105.0, 1.0, 10_000.0)
+    rate = _clamp_float(r, 0.05, 0.0, 0.5)
+    vol = _clamp_float(sigma, 0.20, 0.01, 2.0)
+    mat = _clamp_float(T, 1.0, 0.05, 10.0)
+    tgt = _clamp_float(target, k, 1.0, 20_000.0) if target is not None else k
+    n_paths = _clamp_int(paths, 20_000_000, 10_000, 100_000_000)
+    wrk = _clamp_int(workers, 6, 1, 12)
+    sd = _clamp_int(seed, 42, 0, 999_999)
+    bs = _clamp_int(block_size, 250_000, 1_000, 2_000_000)
+
+    out_file = _tmp_json_path("finora_risk")
+    cmd = [
+        "mpirun", "--hostfile", "src/distributed/hostfile",
+        "-n", str(wrk), "--map-by", "node", "--tag-output",
+        "python3", "src/web/risk_mpi.py",
+        "--S0", str(s0), "--K", str(k), "--r", str(rate),
+        "--sigma", str(vol), "--T", str(mat), "--target", str(tgt),
+        "--paths", str(n_paths), "--block-size", str(bs), "--seed", str(sd),
+        "--out", str(out_file),
+    ]
+
+    with _JOB_LOCK:
+        try:
+            proc = _exec_cmd(cmd, timeout=120)
+            if proc["returncode"] != 0:
+                raise RuntimeError(proc["stderr"] or proc["stdout"] or "risk_mpi.py failed")
+            payload = json.loads(out_file.read_text(encoding="utf-8"))
+        finally:
+            if out_file.exists():
+                out_file.unlink()
+
+    return {
+        "kind": "risk",
+        "params": {"S0": s0, "K": k, "r": rate, "sigma": vol, "T": mat, "target": tgt},
+        "result": payload,
+        "rank_map": _rank_mapping(wrk, map_by_node=True),
+        "tagged_lines": _parse_tag_output(proc["stdout"]),
+        "commands": [proc["cmd"]],
+        "stdout": proc["stdout"].strip(),
+    }
+
+
+def run_cutoff_sim(
+    options: int = 25,
+    paths_per_option: int = 1_000_000,
+    cluster_workers: int = 6,
+    sla_sec: float = 0.65,
+    S0: float = 100.0,
+    K: float = 105.0,
+    r: float = 0.05,
+    sigma: float = 0.20,
+    T: float = 1.0,
+) -> dict[str, Any]:
+    """Compare single-server (1 rank) vs distributed cluster (N ranks) under a Market Cut-Off SLA."""
+    n_opts = _clamp_int(options, 25, 1, 100)
+    n_paths = _clamp_int(paths_per_option, 1_000_000, 100_000, 5_000_000)
+    wrk = _clamp_int(cluster_workers, 6, 1, 12)
+    sla = _clamp_float(sla_sec, 0.65, 0.05, 30.0)
+    s0 = _clamp_float(S0, 100.0, 1.0, 10_000.0)
+    k = _clamp_float(K, 105.0, 1.0, 10_000.0)
+    rate = _clamp_float(r, 0.05, 0.0, 0.5)
+    vol = _clamp_float(sigma, 0.20, 0.01, 2.0)
+    mat = _clamp_float(T, 1.0, 0.05, 10.0)
+
+    single_json = _tmp_json_path("cutoff_1")
+    cluster_json = _tmp_json_path("cutoff_n")
+
+    def _build_cmd(n: int, out_p: Path) -> list[str]:
+        return [
+            "mpirun", "--hostfile", "src/distributed/hostfile",
+            "-n", str(n), "--map-by", "node", "--tag-output",
+            "python3", "src/distributed/option_mpi.py",
+            "--S0", str(s0), "--K", str(k), "--r", str(rate),
+            "--sigma", str(vol), "--T", str(mat),
+            "--options", str(n_opts), "--paths", str(n_paths),
+            "--block-size", "250000", "--out", str(out_p),
+        ]
+
+    cmd1 = _build_cmd(1, single_json)
+    cmdn = _build_cmd(wrk, cluster_json)
+
+    with _JOB_LOCK:
+        try:
+            p1 = _exec_cmd(cmd1, timeout=120)
+            if p1["returncode"] != 0:
+                raise RuntimeError(p1["stderr"] or p1["stdout"] or "1-rank baseline failed")
+            d1 = json.loads(single_json.read_text(encoding="utf-8"))
+
+            if wrk == 1:
+                pn = p1
+                dn = d1
+            else:
+                pn = _exec_cmd(cmdn, timeout=120)
+                if pn["returncode"] != 0:
+                    raise RuntimeError(pn["stderr"] or pn["stdout"] or "Cluster cutoff run failed")
+                dn = json.loads(cluster_json.read_text(encoding="utf-8"))
+        finally:
+            for f in (single_json, cluster_json):
+                if f.exists():
+                    f.unlink()
+
+    t1 = float(d1["elapsed_sec"])
+    tn = float(dn["elapsed_sec"])
+    speedup = round(t1 / max(tn, 1e-6), 2)
+    return {
+        "kind": "cutoff",
+        "options": n_opts,
+        "paths_per_option": n_paths,
+        "total_paths_simulated": n_opts * n_paths * (1 if wrk == 1 else 2),
+        "sla_sec": sla,
+        "workers": wrk,
+        "single": {**d1, "beat_sla": t1 <= sla},
+        "cluster": {**dn, "beat_sla": tn <= sla},
+        "speedup": speedup,
+        "rank_map": _rank_mapping(wrk, map_by_node=True),
+        "commands": [p1["cmd"]] if wrk == 1 else [p1["cmd"], pn["cmd"]],
+        "stdout": p1["stdout"].strip() if wrk == 1 else f"{p1['stdout'].strip()}\n{pn['stdout'].strip()}",
+    }
+
+
 def compute_analytical_option(S0: float, K: float, r: float, sigma: float, T: float) -> float:
     """Expose analytical Black-Scholes call price for quick preview."""
     return oc.black_scholes_call(S0, K, r, sigma, T)
